@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="description" content="Carnet d'entretien de vos véhicules">
+    <title>Carnet d'Entretiens</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div id="app">
+        <header class="app-header">
+            <h1>🚗 Carnet d'Entretiens</h1>
+            <nav class="tab-nav">
+                <button class="tab-btn active" data-tab="dashboard">Tableau de bord</button>
+                <button class="tab-btn" data-tab="vehicules">Véhicules</button>
+                <button class="tab-btn" data-tab="entretiens">Entretiens</button>
+                <button class="tab-btn" data-tab="factures">Factures</button>
+            </nav>
+        </header>
+
+        <main class="app-main">
+            <!-- Tableau de bord -->
+            <section id="tab-dashboard" class="tab-content active">
+                <div id="alerts-container"></div>
+                <div id="vehicles-overview"></div>
+            </section>
+
+            <!-- Véhicules -->
+            <section id="tab-vehicules" class="tab-content">
+                <div class="section-header">
+                    <h2>Mes Véhicules</h2>
+                    <button class="btn btn-primary" id="btn-add-vehicle">+ Ajouter un véhicule</button>
+                </div>
+                <div id="vehicles-list"></div>
+            </section>
+
+            <!-- Entretiens -->
+            <section id="tab-entretiens" class="tab-content">
+                <div class="section-header">
+                    <h2>Planification des Entretiens</h2>
+                    <button class="btn btn-primary" id="btn-add-entretien">+ Nouvel entretien</button>
+                </div>
+                <div id="entretiens-list"></div>
+            </section>
+
+            <!-- Factures -->
+            <section id="tab-factures" class="tab-content">
+                <div class="section-header">
+                    <h2>Factures & Historique</h2>
+                    <button class="btn btn-primary" id="btn-add-facture">+ Nouvelle facture</button>
+                </div>
+                <div id="factures-list"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal Véhicule -->
+    <div id="modal-vehicle" class="modal">
+        <div class="modal-content">
+            <span class="modal-close">&times;</span>
+            <h2 id="modal-vehicle-title">Ajouter un véhicule</h2>
+            <form id="form-vehicle">
+                <input type="hidden" id="vehicle-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="vehicle-name">Nom personnalisé *</label>
+                        <input type="text" id="vehicle-name" required placeholder="Ex: Ma Clio">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-plate">Immatriculation *</label>
+                        <input type="text" id="vehicle-plate" required placeholder="Ex: AB-123-CD">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-brand">Marque *</label>
+                        <input type="text" id="vehicle-brand" required placeholder="Ex: Renault">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-model">Modèle *</label>
+                        <input type="text" id="vehicle-model" required placeholder="Ex: Clio V">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-serial">Numéro de série (VIN)</label>
+                        <input type="text" id="vehicle-serial" placeholder="Ex: VF1RFB00...">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-first-registration">Date de mise en circulation</label>
+                        <input type="date" id="vehicle-first-registration">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-engine">Motorisation</label>
+                        <input type="text" id="vehicle-engine" placeholder="Ex: 1.5 dCi 110">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-power">Puissance (ch)</label>
+                        <input type="number" id="vehicle-power" placeholder="Ex: 110">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-timing">Distribution</label>
+                        <select id="vehicle-timing">
+                            <option value="courroie">Courroie</option>
+                            <option value="chain">Chaîne</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-fuel">Énergie</label>
+                        <select id="vehicle-fuel">
+                            <option value="essence">Essence</option>
+                            <option value="diesel">Diesel</option>
+                            <option value="electrique">Électrique</option>
+                            <option value="hybride">Hybride</option>
+                            <option value="gpl">GPL</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-oil">Huile préconisée</label>
+                        <input type="text" id="vehicle-oil" placeholder="Ex: 5W-30">
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-dpf">Filtre à particules (FAP)</label>
+                        <select id="vehicle-dpf">
+                            <option value="yes">Oui</option>
+                            <option value="no">Non</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-adblue">AdBlue</label>
+                        <select id="vehicle-adblue">
+                            <option value="yes">Oui</option>
+                            <option value="no">Non</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="vehicle-mileage">Kilométrage actuel *</label>
+                        <input type="number" id="vehicle-mileage" required placeholder="Ex: 45000">
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary modal-close-btn">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Entretien -->
+    <div id="modal-entretien" class="modal">
+        <div class="modal-content modal-large">
+            <span class="modal-close">&times;</span>
+            <h2 id="modal-entretien-title">Planifier un entretien</h2>
+            <form id="form-entretien">
+                <input type="hidden" id="entretien-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="entretien-vehicle">Véhicule *</label>
+                        <select id="entretien-vehicle" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="entretien-type">Type d'entretien *</label>
+                        <select id="entretien-type" required>
+                            <option value="vidange">Vidange + filtre à huile</option>
+                            <option value="filtre_air">Filtre à air</option>
+                            <option value="filtre_habitacle">Filtre habitacle</option>
+                            <option value="filtre_carburant">Filtre carburant</option>
+                            <option value="liquide_frein">Liquide de frein</option>
+                            <option value="liquide_refroidissement">Liquide de refroidissement</option>
+                            <option value="adblue">AdBlue</option>
+                            <option value="amortisseurs">Amortisseurs</option>
+                            <option value="boite_auto">Boîte automatique</option>
+                            <option value="vanne_egr">Vanne EGR</option>
+                            <option value="bougies">Bougies</option>
+                            <option value="boite_embrayage">Boîte et embrayage</option>
+                            <option value="courroie">Courroie de distribution</option>
+                            <option value="autre">Autre</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="entretien-frequency-type">Fréquence</label>
+                        <select id="entretien-frequency-type">
+                            <option value="km">Kilométrage</option>
+                            <option value="time">Temps (mois)</option>
+                            <option value="both">Les deux</option>
+                            <option value="na">N/A (non applicable)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="group-interval-km">
+                        <label for="entretien-interval-km">Intervalle (km)</label>
+                        <input type="number" id="entretien-interval-km" placeholder="Ex: 15000">
+                    </div>
+                    <div class="form-group" id="group-interval-months">
+                        <label for="entretien-interval-months">Intervalle (mois)</label>
+                        <input type="number" id="entretien-interval-months" placeholder="Ex: 12">
+                    </div>
+                    <div class="form-group">
+                        <label for="entretien-last-date">Dernière réalisation (date)</label>
+                        <input type="date" id="entretien-last-date">
+                    </div>
+                    <div class="form-group">
+                        <label for="entretien-last-km">Dernière réalisation (km)</label>
+                        <input type="number" id="entretien-last-km" placeholder="Ex: 45000">
+                    </div>
+                    <div class="form-group form-full">
+                        <label for="entretien-notes">Notes</label>
+                        <textarea id="entretien-notes" rows="2" placeholder="Notes libres..."></textarea>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary modal-close-btn">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Facture -->
+    <div id="modal-facture" class="modal">
+        <div class="modal-content">
+            <span class="modal-close">&times;</span>
+            <h2 id="modal-facture-title">Nouvelle facture</h2>
+            <form id="form-facture">
+                <input type="hidden" id="facture-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="facture-vehicle">Véhicule *</label>
+                        <select id="facture-vehicle" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="facture-date">Date *</label>
+                        <input type="date" id="facture-date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="facture-km">Kilométrage *</label>
+                        <input type="number" id="facture-km" required placeholder="Ex: 45000">
+                    </div>
+                    <div class="form-group form-full">
+                        <label for="facture-types">Types d'entretien réalisés</label>
+                        <div id="facture-types-checkboxes" class="checkbox-group"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="facture-garage">Garage / Fournisseur</label>
+                        <input type="text" id="facture-garage" placeholder="Ex: Garage Dupont">
+                    </div>
+                    <div class="form-group">
+                        <label for="facture-montant">Montant (€)</label>
+                        <input type="number" id="facture-montant" step="0.01" placeholder="Ex: 149.90">
+                    </div>
+                    <div class="form-group form-full">
+                        <label for="facture-notes">Notes</label>
+                        <textarea id="facture-notes" rows="2" placeholder="Notes..."></textarea>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary modal-close-btn">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Détails Véhicule -->
+    <div id="modal-vehicle-detail" class="modal">
+        <div class="modal-content modal-large">
+            <span class="modal-close">&times;</span>
+            <div id="vehicle-detail-content"></div>
+        </div>
+    </div>
+
+    <script src="js/db.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
