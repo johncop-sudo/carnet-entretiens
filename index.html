@@ -20,6 +20,7 @@
                 <button class="tab-btn" data-tab="vehicules">Véhicules</button>
                 <button class="tab-btn" data-tab="entretiens">Entretiens</button>
                 <button class="tab-btn" data-tab="factures">Factures</button>
+                <button class="tab-btn" data-tab="essence">⛽ Essence</button>
                 <button class="tab-btn" data-tab="reglages">Réglages</button>
             </nav>
             <div id="sync-banner" class="sync-banner" style="display:none"></div>
@@ -28,6 +29,39 @@
         <main class="app-main">
             <!-- Tableau de bord -->
             <section id="tab-dashboard" class="tab-content active">
+                <div class="card" id="quick-fillup-card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">⛽ Plein d'essence rapide</div>
+                            <div class="card-subtitle">Enregistrez votre plein en quelques secondes</div>
+                        </div>
+                    </div>
+                    <form id="form-quick-fillup" class="quick-fillup-form">
+                        <div class="form-group">
+                            <label for="qf-vehicle">Véhicule *</label>
+                            <select id="qf-vehicle" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="qf-date">Date *</label>
+                            <input type="date" id="qf-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="qf-km">Kilométrage *</label>
+                            <input type="number" id="qf-km" required placeholder="Ex: 45000">
+                        </div>
+                        <div class="form-group">
+                            <label for="qf-cost">Coût total (€) *</label>
+                            <input type="number" id="qf-cost" required step="0.01" placeholder="Ex: 85.50">
+                        </div>
+                        <div class="form-group">
+                            <label for="qf-price">Prix au litre (€)</label>
+                            <input type="number" id="qf-price" step="0.001" placeholder="Ex: 1.789">
+                        </div>
+                        <div class="form-group quick-fillup-submit">
+                            <button type="submit" class="btn btn-primary">Enregistrer le plein</button>
+                        </div>
+                    </form>
+                </div>
                 <div id="alerts-container"></div>
                 <div id="vehicles-overview"></div>
             </section>
@@ -48,6 +82,31 @@
                     <button class="btn btn-primary" id="btn-add-entretien">+ Nouvel entretien</button>
                 </div>
                 <div id="entretiens-list"></div>
+            </section>
+
+            <!-- Essence : pleins, consommations, budget -->
+            <section id="tab-essence" class="tab-content">
+                <div class="section-header">
+                    <h2>⛽ Suivi Essence</h2>
+                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                        <select id="essence-vehicle-filter" style="padding:0.5rem; border:1px solid var(--gray-300); border-radius:var(--radius-sm);">
+                            <option value="all">Tous les véhicules</option>
+                        </select>
+                        <button class="btn btn-primary" id="btn-add-fillup">+ Nouveau plein</button>
+                    </div>
+                </div>
+                <div id="fuel-stats"></div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Consommation (L/100 km)</div>
+                        <div class="card-subtitle">Calculée entre deux pleins successifs</div>
+                    </div>
+                    <div id="consumption-chart"></div>
+                </div>
+                <div class="section-header">
+                    <h2 style="font-size:1.1rem">Historique des pleins</h2>
+                </div>
+                <div id="fillups-list"></div>
             </section>
 
             <!-- Réglages -->
@@ -334,6 +393,50 @@
                     <div class="form-group form-full">
                         <label for="facture-notes">Notes</label>
                         <textarea id="facture-notes" rows="2" placeholder="Notes..."></textarea>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary modal-close-btn">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Plein d'essence -->
+    <div id="modal-fillup" class="modal">
+        <div class="modal-content">
+            <span class="modal-close">&times;</span>
+            <h2>Nouveau plein d'essence</h2>
+            <form id="form-fillup">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="fillup-vehicle">Véhicule *</label>
+                        <select id="fillup-vehicle" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="fillup-date">Date *</label>
+                        <input type="date" id="fillup-date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="fillup-km">Kilométrage *</label>
+                        <input type="number" id="fillup-km" required placeholder="Ex: 45000">
+                    </div>
+                    <div class="form-group">
+                        <label for="fillup-cost">Coût total (€) *</label>
+                        <input type="number" id="fillup-cost" required step="0.01" placeholder="Ex: 85.50">
+                    </div>
+                    <div class="form-group">
+                        <label for="fillup-price">Prix au litre (€)</label>
+                        <input type="number" id="fillup-price" step="0.001" placeholder="Ex: 1.789">
+                    </div>
+                    <div class="form-group">
+                        <label for="fillup-liters">Nombre de litres</label>
+                        <input type="number" id="fillup-liters" step="0.01" placeholder="Calculé auto si prix connu">
+                    </div>
+                    <div class="form-group form-full">
+                        <label for="fillup-notes">Notes</label>
+                        <input type="text" id="fillup-notes" placeholder="Ex: Super sans plomb, station Total...">
                     </div>
                 </div>
                 <div class="form-actions">

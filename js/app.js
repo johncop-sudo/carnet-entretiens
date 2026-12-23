@@ -20,6 +20,7 @@ const ENTRETIEN_TYPES = {
 let vehicles = [];
 let entretiens = [];
 let factures = [];
+let fillups = [];
 let currentVehicleId = null;
 
 // ===== Initialization =====
@@ -37,6 +38,7 @@ async function loadData() {
     vehicles = await dbGetAll(DB_STORES.VEHICLES);
     entretiens = await dbGetAll(DB_STORES.ENTRETIENS);
     factures = await dbGetAll(DB_STORES.FACTURES);
+    fillups = await dbGetAll(DB_STORES.FILLUPS);
 }
 
 let autoRefreshTimer = null;
@@ -95,6 +97,20 @@ function setupEventListeners() {
     document.getElementById('btn-signup').addEventListener('click', handleSignUp);
     document.getElementById('btn-signout').addEventListener('click', handleSignOut);
     document.getElementById('btn-migrate').addEventListener('click', handleMigrate);
+
+    // ===== Pleins d'essence =====
+    document.getElementById('form-quick-fillup').addEventListener('submit', handleQuickFillup);
+    document.getElementById('form-fillup').addEventListener('submit', handleFillupSubmit);
+    document.getElementById('btn-add-fillup').addEventListener('click', () => openFillupModal());
+    document.getElementById('essence-vehicle-filter').addEventListener('change', renderFillups);
+    document.getElementById('qf-vehicle').addEventListener('change', () => {
+        const v = vehicles.find(x => x.id === parseInt(document.getElementById('qf-vehicle').value));
+        if (v) document.getElementById('qf-km').value = v.mileage;
+    });
+    document.getElementById('fillup-vehicle').addEventListener('change', () => {
+        const v = vehicles.find(x => x.id === parseInt(document.getElementById('fillup-vehicle').value));
+        if (v) document.getElementById('fillup-km').value = v.mileage;
+    });
 }
 
 // ===== Navigation =====
@@ -379,11 +395,16 @@ function renderAll() {
     renderVehicles();
     renderEntretiens();
     renderFactures();
+    renderFillups();
+    populateQuickFillupSelect();
 }
 
 function renderDashboard() {
     const alertsContainer = document.getElementById('alerts-container');
     const overviewContainer = document.getElementById('vehicles-overview');
+    const quickCard = document.getElementById('quick-fillup-card');
+
+    quickCard.style.display = vehicles.length ? 'block' : 'none';
 
     const alerts = computeAllAlerts();
 
@@ -602,6 +623,270 @@ function renderFactures() {
             </div>
         `;
     }).join('');
+}
+
+// ===== Pleins d'essence =====
+
+function populateQuickFillupSelect() {
+    const select = document.getElementById('qf-vehicle');
+    const currentValue = select.value;
+    select.innerHTML = '<option value="">Véhicule...</option>';
+    vehicles.forEach(v => {
+        const option = document.createElement('option');
+        option.value = v.id;
+        option.textContent = v.name;
+        select.appendChild(option);
+    });
+    if (currentValue && vehicles.some(v => v.id === parseInt(currentValue))) {
+        select.value = currentValue;
+    } else if (vehicles.length === 1) {
+        select.value = vehicles[0].id;
+        select.dispatchEvent(new Event('change'));
+    }
+    const dateInput = document.getElementById('qf-date');
+    if (!dateInput.value) dateInput.value = new Date().toISOString().split('T')[0];
+}
+
+async function handleQuickFillup(e) {
+    e.preventDefault();
+    const vehicleId = parseInt(document.getElementById('qf-vehicle').value);
+    const vehicle = vehicles.find(v => v.id === vehicleId);
+    if (!vehicle) { alert('Sélectionnez un véhicule.'); return; }
+
+    const totalCost = parseFloat(document.getElementById('qf-cost').value);
+    const pricePerLiter = document.getElementById('qf-price').value ? parseFloat(document.getElementById('qf-price').value) : null;
+    const km = parseInt(document.getElementById('qf-km').value);
+
+    const fillup = {
+        vehicleId,
+        date: document.getElementById('qf-date').value,
+        km,
+        totalCost,
+        pricePerLiter,
+        liters: pricePerLiter ? Math.round((totalCost / pricePerLiter) * 100) / 100 : null,
+        notes: ''
+    };
+
+    try {
+        await dbAdd(DB_STORES.FILLUPS, fillup);
+        if (km > vehicle.mileage) {
+            vehicle.mileage = km;
+            await dbPut(DB_STORES.VEHICLES, vehicle);
+        }
+        await loadData();
+        renderAll();
+        document.getElementById('qf-km').value = '';
+        document.getElementById('qf-cost').value = '';
+        document.getElementById('qf-price').value = '';
+    } catch (err) {
+        alert('Erreur : ' + err.message);
+    }
+}
+
+function openFillupModal(preselectedVehicleId = null) {
+    const form = document.getElementById('form-fillup');
+    form.reset();
+    document.getElementById('fillup-date').value = new Date().toISOString().split('T')[0];
+    populateVehicleSelect('fillup-vehicle', preselectedVehicleId);
+    if (preselectedVehicleId) {
+        const v = vehicles.find(x => x.id === preselectedVehicleId);
+        if (v) document.getElementById('fillup-km').value = v.mileage;
+    }
+    openModal('modal-fillup');
+}
+
+async function handleFillupSubmit(e) {
+    e.preventDefault();
+    const vehicleId = parseInt(document.getElementById('fillup-vehicle').value);
+    const vehicle = vehicles.find(v => v.id === vehicleId);
+    const totalCost = parseFloat(document.getElementById('fillup-cost').value);
+    const pricePerLiter = document.getElementById('fillup-price').value ? parseFloat(document.getElementById('fillup-price').value) : null;
+    let liters = document.getElementById('fillup-liters').value ? parseFloat(document.getElementById('fillup-liters').value) : null;
+    if (!liters && pricePerLiter) liters = Math.round((totalCost / pricePerLiter) * 100) / 100;
+    const km = parseInt(document.getElementById('fillup-km').value);
+
+    const fillup = {
+        vehicleId,
+        date: document.getElementById('fillup-date').value,
+        km,
+        totalCost,
+        pricePerLiter,
+        liters,
+        notes: document.getElementById('fillup-notes').value
+    };
+
+    try {
+        await dbAdd(DB_STORES.FILLUPS, fillup);
+        if (vehicle && km > vehicle.mileage) {
+            vehicle.mileage = km;
+            await dbPut(DB_STORES.VEHICLES, vehicle);
+        }
+        await loadData();
+        renderAll();
+        closeAllModals();
+    } catch (err) {
+        alert('Erreur : ' + err.message);
+    }
+}
+
+async function deleteFillup(id) {
+    if (!confirm('Supprimer ce plein d\'essence ?')) return;
+    await dbRemove(DB_STORES.FILLUPS, id);
+    await loadData();
+    renderAll();
+}
+
+function computeConsumptionMap() {
+    const map = {};
+    const byVehicle = {};
+    fillups.forEach(f => {
+        if (!byVehicle[f.vehicleId]) byVehicle[f.vehicleId] = [];
+        byVehicle[f.vehicleId].push(f);
+    });
+    Object.values(byVehicle).forEach(list => {
+        list.sort((a, b) => Number(a.km) - Number(b.km));
+        let prev = null;
+        list.forEach(f => {
+            const km = Number(f.km);
+            const liters = Number(f.liters);
+            if (prev && liters > 0 && km > Number(prev.km)) {
+                map[f.id] = {
+                    conso: (liters / (km - Number(prev.km))) * 100,
+                    distance: km - Number(prev.km),
+                    liters
+                };
+            } else {
+                map[f.id] = null;
+            }
+            prev = f;
+        });
+    });
+    return map;
+}
+
+function renderFillups() {
+    const filter = document.getElementById('essence-vehicle-filter');
+    const currentFilter = filter.value || 'all';
+    filter.innerHTML = '<option value="all">Tous les véhicules</option>';
+    vehicles.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.name;
+        filter.appendChild(opt);
+    });
+    filter.value = vehicles.some(v => v.id === parseInt(currentFilter)) ? currentFilter : 'all';
+
+    const consumptionMap = computeConsumptionMap();
+    const filtered = filter.value === 'all' ? fillups : fillups.filter(f => f.vehicleId === parseInt(filter.value));
+
+    renderFuelStats(filtered, consumptionMap);
+    renderConsumptionChart(filtered, consumptionMap);
+
+    const list = document.getElementById('fillups-list');
+    if (!filtered.length) {
+        list.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-state-icon">⛽</div>
+                <p>Aucun plein enregistré.</p>
+                <button class="btn btn-primary" onclick="openFillupModal()">+ Enregistrer un plein</button>
+            </div>`;
+        return;
+    }
+    const sorted = [...filtered].sort((a, b) => new Date(b.date) - new Date(a.date) || Number(b.km) - Number(a.km));
+    list.innerHTML = sorted.map(f => {
+        const vehicle = vehicles.find(v => v.id === f.vehicleId);
+        const c = consumptionMap[f.id];
+        const litersText = f.liters ? `${Number(f.liters).toFixed(2)} L` : 'Litres non renseignés';
+        const priceText = f.pricePerLiter ? `${Number(f.pricePerLiter).toFixed(3)} €/L` : '';
+        return `
+            <div class="fillup-item">
+                <div class="fillup-info">
+                    <h4>${escapeHTML(vehicle ? vehicle.name : 'Véhicule supprimé')}</h4>
+                    <p>
+                        ${formatDate(f.date)} · ${Number(f.km).toLocaleString('fr-FR')} km · ${litersText}
+                        ${priceText ? ' · ' + priceText : ''}
+                    </p>
+                    ${f.notes ? `<p>${escapeHTML(f.notes)}</p>` : ''}
+                </div>
+                <div style="text-align:right;">
+                    ${c ? `<div class="fillup-conso">${c.conso.toFixed(1)} L/100</div>` : ''}
+                    <div style="font-weight:600;">${Number(f.totalCost).toFixed(2)} €</div>
+                    <button class="btn btn-sm btn-danger" onclick="deleteFillup(${f.id})">Supprimer</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderFuelStats(filtered, consumptionMap) {
+    const totalCost = filtered.reduce((s, f) => s + Number(f.totalCost || 0), 0);
+    const monthPrefix = new Date().toISOString().split('T')[0].slice(0, 7);
+    const monthCost = filtered
+        .filter(f => f.date && f.date.startsWith(monthPrefix))
+        .reduce((s, f) => s + Number(f.totalCost || 0), 0);
+
+    const totalLiters = filtered.reduce((s, f) => s + Number(f.liters || 0), 0);
+    const avgPrice = totalLiters > 0 ? totalCost / totalLiters : null;
+
+    let sumLiters = 0;
+    let sumDistance = 0;
+    filtered.forEach(f => {
+        const c = consumptionMap[f.id];
+        if (c) { sumLiters += c.liters; sumDistance += c.distance; }
+    });
+    const avgConso = sumDistance > 0 ? (sumLiters / sumDistance) * 100 : null;
+
+    document.getElementById('fuel-stats').innerHTML = `
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value">${totalCost.toFixed(2)} €</div>
+                <div class="stat-label">Budget total essence</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">${monthCost.toFixed(2)} €</div>
+                <div class="stat-label">Dépensé ce mois-ci</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">${avgConso !== null ? avgConso.toFixed(1) + ' L/100' : '—'}</div>
+                <div class="stat-label">Consommation moyenne</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">${avgPrice !== null ? avgPrice.toFixed(3) + ' €' : '—'}</div>
+                <div class="stat-label">Prix moyen au litre</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">${filtered.length}</div>
+                <div class="stat-label">Plein(s) enregistré(s)</div>
+            </div>
+        </div>
+    `;
+}
+
+function renderConsumptionChart(filtered, consumptionMap) {
+    const container = document.getElementById('consumption-chart');
+    const entries = filtered
+        .filter(f => consumptionMap[f.id])
+        .sort((a, b) => Number(a.km) - Number(b.km))
+        .slice(-12);
+
+    if (!entries.length) {
+        container.innerHTML = '<p class="text-muted" style="padding:1rem;">Pas encore assez de données. Enregistrez au moins deux pleins avec les litres (ou le prix au litre) pour voir votre consommation.</p>';
+        return;
+    }
+    const maxConso = Math.max(...entries.map(f => consumptionMap[f.id].conso));
+    container.innerHTML = `<div class="chart-container">${entries.map(f => {
+        const c = consumptionMap[f.id];
+        const height = Math.max(4, (c.conso / maxConso) * 130);
+        const d = new Date(f.date);
+        const label = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+        return `
+            <div class="chart-bar-wrapper">
+                <div class="chart-bar-value">${c.conso.toFixed(1)}</div>
+                <div class="chart-bar" style="height:${height}px;" title="${formatDate(f.date)} : ${c.conso.toFixed(2)} L/100km sur ${c.distance} km"></div>
+                <div class="chart-bar-label">${label}</div>
+            </div>
+        `;
+    }).join('')}</div>`;
 }
 
 // ===== Vehicle Detail =====
@@ -828,6 +1113,8 @@ async function deleteVehicle(id) {
     for (const e of vEntretiens) await dbRemove(DB_STORES.ENTRETIENS, e.id);
     const vFactures = factures.filter(f => f.vehicleId === id);
     for (const f of vFactures) await dbRemove(DB_STORES.FACTURES, f.id);
+    const vFillups = fillups.filter(f => f.vehicleId === id);
+    for (const f of vFillups) await dbRemove(DB_STORES.FILLUPS, f.id);
 
     await loadData();
     renderAll();

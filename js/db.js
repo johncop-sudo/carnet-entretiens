@@ -1,12 +1,13 @@
 // ===== Database Layer : local (IndexedDB) + cloud (Supabase) =====
 
 const DB_NAME = 'CarnetEntretiensDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const DB_STORES = {
     VEHICLES: 'vehicles',
     ENTRETIENS: 'entretiens',
-    FACTURES: 'factures'
+    FACTURES: 'factures',
+    FILLUPS: 'fillups'
 };
 
 let db = null;
@@ -158,7 +159,12 @@ const FIELD_MAPS = {
         lastDate: 'last_date',
         lastKm: 'last_km'
     },
-    factures: { vehicleId: 'vehicle_id' }
+    factures: { vehicleId: 'vehicle_id' },
+    fillups: {
+        vehicleId: 'vehicle_id',
+        totalCost: 'total_cost',
+        pricePerLiter: 'price_per_liter'
+    }
 };
 
 const REVERSE_FIELD_MAPS = {};
@@ -211,6 +217,10 @@ function openDB() {
             if (!database.objectStoreNames.contains(DB_STORES.FACTURES)) {
                 const factureStore = database.createObjectStore(DB_STORES.FACTURES, { keyPath: 'id', autoIncrement: true });
                 factureStore.createIndex('vehicleId', 'vehicleId', { unique: false });
+            }
+            if (!database.objectStoreNames.contains(DB_STORES.FILLUPS)) {
+                const fillupStore = database.createObjectStore(DB_STORES.FILLUPS, { keyPath: 'id', autoIncrement: true });
+                fillupStore.createIndex('vehicleId', 'vehicleId', { unique: false });
             }
         };
     });
@@ -322,6 +332,7 @@ async function migrateLocalToCloud() {
     const localVehicles = await localGetAll(DB_STORES.VEHICLES);
     const localEntretiens = await localGetAll(DB_STORES.ENTRETIENS);
     const localFactures = await localGetAll(DB_STORES.FACTURES);
+    const localFillups = await localGetAll(DB_STORES.FILLUPS);
 
     const idMap = {}; // ancien id local -> nouvel id cloud
 
@@ -359,6 +370,17 @@ async function migrateLocalToCloud() {
         });
     }
 
+    for (const p of localFillups) {
+        if (!idMap[p.vehicleId]) continue;
+        const clean = { ...p, vehicleId: idMap[p.vehicleId] };
+        delete clean.id;
+        await sbRequest(DB_STORES.FILLUPS, {
+            method: 'POST',
+            body: toDbRow(DB_STORES.FILLUPS, clean),
+            prefer: 'return=minimal'
+        });
+    }
+
     dataMode = 'supabase';
-    return { vehicles: localVehicles.length, entretiens: localEntretiens.length, factures: localFactures.length };
+    return { vehicles: localVehicles.length, entretiens: localEntretiens.length, factures: localFactures.length, fillups: localFillups.length };
 }

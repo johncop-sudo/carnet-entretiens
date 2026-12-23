@@ -8,6 +8,8 @@ Avec synchronisation cloud optionnelle (Supabase) pour partager le même carnet 
 - **Gestion multi-véhicules** : nom personnalisé, immatriculation, marque, modèle, VIN, motorisation, énergie, huile préconisée, FAP, AdBlue, etc.
 - **Planification des entretiens** : vidange, filtres, liquides, courroie de distribution, bougies... avec fréquence en km et/ou en mois, ou N/A
 - **Suivi des factures** : date, kilométrage, garage, montant, types d'entretien réalisés
+- **Pleins d'essence** : saisie rapide depuis le tableau de bord (véhicule, date, km, coût, prix au litre optionnel)
+- **Suivi carburant** : consommations L/100 km calculées entre deux pleins, graphique, budget total et mensuel, prix moyen au litre — le tout dans un onglet dédié avec filtre par véhicule
 - **Alertes visuelles** :
   - 🟠 Orange : entretien à prévoir dans les 3 prochains mois
   - 🔴 Rouge : entretien en retard ou à faire dans la semaine
