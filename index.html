@@ -14,14 +14,18 @@
 <body>
     <div id="app">
         <header class="app-header">
-            <h1>Carnet d'Entretiens</h1>
+            <div class="header-top">
+                <h1>Carnet d'Entretiens</h1>
+                <button class="icon-btn" id="btn-settings" title="Réglages" aria-label="Réglages">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+            </div>
             <nav class="tab-nav">
                 <button class="tab-btn active" data-tab="dashboard">Tableau de bord</button>
-                <button class="tab-btn" data-tab="vehicules">Véhicules</button>
-                <button class="tab-btn" data-tab="entretiens">Entretiens</button>
-                <button class="tab-btn" data-tab="factures">Factures</button>
                 <button class="tab-btn" data-tab="essence">Essence</button>
-                <button class="tab-btn" data-tab="reglages">Réglages</button>
             </nav>
             <div id="sync-banner" class="sync-banner" style="display:none"></div>
         </header>
@@ -31,7 +35,10 @@
             <section id="tab-dashboard" class="tab-content active">
                 <div class="section-header">
                     <h2>Tableau de bord</h2>
-                    <button class="btn btn-primary" id="btn-toggle-fillup">Station essence</button>
+                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                        <button class="btn btn-secondary" id="btn-add-vehicle">+ Véhicule</button>
+                        <button class="btn btn-primary" id="btn-toggle-fillup">Station essence</button>
+                    </div>
                 </div>
                 <div class="card" id="quick-fillup-card" style="display:none">
                     <div class="card-header">
@@ -66,26 +73,7 @@
                         </div>
                     </form>
                 </div>
-                <div id="alerts-container"></div>
                 <div id="vehicles-overview"></div>
-            </section>
-
-            <!-- Véhicules -->
-            <section id="tab-vehicules" class="tab-content">
-                <div class="section-header">
-                    <h2>Mes Véhicules</h2>
-                    <button class="btn btn-primary" id="btn-add-vehicle">+ Ajouter un véhicule</button>
-                </div>
-                <div id="vehicles-list"></div>
-            </section>
-
-            <!-- Entretiens -->
-            <section id="tab-entretiens" class="tab-content">
-                <div class="section-header">
-                    <h2>Planification des Entretiens</h2>
-                    <button class="btn btn-primary" id="btn-add-entretien">+ Nouvel entretien</button>
-                </div>
-                <div id="entretiens-list"></div>
             </section>
 
             <!-- Essence : pleins, consommations, budget -->
@@ -113,7 +101,7 @@
                 <div id="fillups-list"></div>
             </section>
 
-            <!-- Réglages -->
+            <!-- Réglages (accessible via l'icône engrenage) -->
             <section id="tab-reglages" class="tab-content">
                 <div class="section-header">
                     <h2>Réglages & Synchronisation</h2>
@@ -125,7 +113,7 @@
                             <div class="card-title">État de la synchronisation</div>
                             <div class="card-subtitle" id="sync-status-text">Chargement...</div>
                         </div>
-                        <button class="btn btn-sm btn-secondary" id="btn-refresh" title="Actualiser les données">↻ Actualiser</button>
+                        <button class="btn btn-sm btn-secondary" id="btn-refresh" title="Actualiser les données">Actualiser</button>
                     </div>
                     <div id="sync-status-detail" class="text-muted" style="font-size:0.85rem"></div>
                 </div>
@@ -143,8 +131,8 @@
                             <input type="url" id="supabase-url" placeholder="https://xxxx.supabase.co">
                         </div>
                         <div class="form-group form-full">
-                            <label for="supabase-key">Clé publique (anon)</label>
-                            <input type="text" id="supabase-key" placeholder="eyJhbGciOi...">
+                            <label for="supabase-key">Clé publique (publishable)</label>
+                            <input type="text" id="supabase-key" placeholder="sb_publishable_...">
                         </div>
                     </div>
                     <div class="form-actions">
@@ -192,15 +180,6 @@
                         </p>
                     </div>
                 </div>
-            </section>
-
-            <!-- Factures -->
-            <section id="tab-factures" class="tab-content">
-                <div class="section-header">
-                    <h2>Factures & Historique</h2>
-                    <button class="btn btn-primary" id="btn-add-facture">+ Nouvelle facture</button>
-                </div>
-                <div id="factures-list"></div>
             </section>
         </main>
     </div>
@@ -452,7 +431,7 @@
         </div>
     </div>
 
-    <!-- Modal Détails Véhicule -->
+    <!-- Modal Détails Véhicule (fiche) -->
     <div id="modal-vehicle-detail" class="modal">
         <div class="modal-content modal-large">
             <span class="modal-close">&times;</span>

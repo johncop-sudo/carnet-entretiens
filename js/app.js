@@ -62,9 +62,9 @@ function setupEventListeners() {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Modal close buttons
-    document.querySelectorAll('.modal-close, .modal-close-btn').forEach(btn => {
-        btn.addEventListener('click', closeAllModals);
+    // Modal close: délégation d'événements pour fonctionner aussi sur les contenus dynamiques
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.modal-close, .modal-close-btn')) closeAllModals();
     });
 
     // Close modal on backdrop click
@@ -74,10 +74,11 @@ function setupEventListeners() {
         });
     });
 
+    // Settings gear
+    document.getElementById('btn-settings').addEventListener('click', () => switchTab('reglages'));
+
     // Add buttons
     document.getElementById('btn-add-vehicle').addEventListener('click', () => openVehicleModal());
-    document.getElementById('btn-add-entretien').addEventListener('click', () => openEntretienModal());
-    document.getElementById('btn-add-facture').addEventListener('click', () => openFactureModal());
 
     // Forms
     document.getElementById('form-vehicle').addEventListener('submit', handleVehicleSubmit);
@@ -131,9 +132,11 @@ function switchTab(tabName) {
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
+    document.getElementById('btn-settings').classList.toggle('active', tabName === 'reglages');
     document.querySelectorAll('.tab-content').forEach(content => {
         content.classList.toggle('active', content.id === `tab-${tabName}`);
     });
+    if (tabName === 'reglages') renderSettings();
     renderAll();
 }
 
@@ -146,6 +149,19 @@ function closeAllModals() {
     document.querySelectorAll('.modal').forEach(modal => {
         modal.classList.remove('active');
     });
+}
+
+function refreshVehicleDetailIfOpen() {
+    const modal = document.getElementById('modal-vehicle-detail');
+    if (modal.classList.contains('active') && currentVehicleId && vehicles.some(v => v.id === currentVehicleId)) {
+        showVehicleDetail(currentVehicleId);
+    }
+}
+
+function closeModalsAndRefreshDetail() {
+    const detailWasOpen = document.getElementById('modal-vehicle-detail').classList.contains('active');
+    closeAllModals();
+    if (detailWasOpen) refreshVehicleDetailIfOpen();
 }
 
 function openVehicleModal(vehicleId = null) {
@@ -345,7 +361,7 @@ async function handleVehicleSubmit(e) {
         }
         await loadData();
         renderAll();
-        closeAllModals();
+        closeModalsAndRefreshDetail();
     } catch (err) {
         alert('Erreur : ' + err.message);
     }
@@ -377,7 +393,7 @@ async function handleEntretienSubmit(e) {
         }
         await loadData();
         renderAll();
-        closeAllModals();
+        closeModalsAndRefreshDetail();
     } catch (err) {
         alert('Erreur : ' + err.message);
     }
@@ -427,7 +443,7 @@ async function handleFactureSubmit(e) {
 
         await loadData();
         renderAll();
-        closeAllModals();
+        closeModalsAndRefreshDetail();
     } catch (err) {
         alert('Erreur : ' + err.message);
     }
@@ -436,43 +452,16 @@ async function handleFactureSubmit(e) {
 // ===== Rendering =====
 function renderAll() {
     renderDashboard();
-    renderVehicles();
-    renderEntretiens();
-    renderFactures();
     renderFillups();
     populateQuickFillupSelect();
 }
 
 function renderDashboard() {
-    const alertsContainer = document.getElementById('alerts-container');
     const overviewContainer = document.getElementById('vehicles-overview');
     const quickCard = document.getElementById('quick-fillup-card');
 
     quickCard.style.display = (vehicles.length && fillupFormVisible) ? 'block' : 'none';
 
-    const alerts = computeAllAlerts();
-
-    // Render alerts
-    if (alerts.length === 0) {
-        alertsContainer.innerHTML = `
-            <div class="alert" style="background: var(--success-light); border-left-color: var(--success);">
-                <div class="alert-content">
-                    <h4>Aucune alerte</h4>
-                    <p>Tous vos entretiens sont à jour.</p>
-                </div>
-            </div>`;
-    } else {
-        alertsContainer.innerHTML = alerts.map(alert => `
-            <div class="alert alert-${alert.level}">
-                <div class="alert-content">
-                    <h4>${alert.vehicleName} — ${alert.typeLabel}</h4>
-                    <p>${alert.message}</p>
-                </div>
-            </div>
-        `).join('');
-    }
-
-    // Render vehicles overview
     if (vehicles.length === 0) {
         overviewContainer.innerHTML = `
             <div class="empty-state">
@@ -480,26 +469,11 @@ function renderDashboard() {
                 <button class="btn btn-primary" onclick="openVehicleModal()">+ Ajouter votre premier véhicule</button>
             </div>`;
     } else {
-        overviewContainer.innerHTML = `<div class="vehicles-grid">${vehicles.map(v => vehicleCardHTML(v, true)).join('')}</div>`;
+        overviewContainer.innerHTML = `<div class="vehicles-grid">${vehicles.map(v => vehicleCardHTML(v)).join('')}</div>`;
     }
 }
 
-function renderVehicles() {
-    const container = document.getElementById('vehicles-list');
-
-    if (vehicles.length === 0) {
-        container.innerHTML = `
-            <div class="empty-state">
-                <p>Vous n'avez pas encore de véhicule.</p>
-                <button class="btn btn-primary" onclick="openVehicleModal()">+ Ajouter votre premier véhicule</button>
-            </div>`;
-        return;
-    }
-
-    container.innerHTML = `<div class="vehicles-grid">${vehicles.map(v => vehicleCardHTML(v, false)).join('')}</div>`;
-}
-
-function vehicleCardHTML(vehicle, isDashboard) {
+function vehicleCardHTML(vehicle) {
     const vehicleAlerts = computeVehicleAlerts(vehicle.id);
     const hasDanger = vehicleAlerts.some(a => a.level === 'danger');
     const hasWarning = vehicleAlerts.some(a => a.level === 'warning');
@@ -518,19 +492,12 @@ function vehicleCardHTML(vehicle, isDashboard) {
     } else if (hasWarning) {
         const count = vehicleAlerts.filter(a => a.level === 'warning').length;
         badge = `<span class="vehicle-badge badge-warning">${count} entretien(s) bientôt</span>`;
-    } else {
+    } else if (vehicleEntretiens.length) {
         badge = `<span class="vehicle-badge badge-success">À jour</span>`;
     }
 
-    const actions = isDashboard ? '' : `
-        <div class="card-actions">
-            <button class="btn btn-sm btn-secondary" onclick="showVehicleDetail(${vehicle.id})">Détails</button>
-            <button class="btn btn-sm btn-secondary" onclick="openVehicleModal(${vehicle.id})">Modifier</button>
-            <button class="btn btn-sm btn-danger" onclick="deleteVehicle(${vehicle.id})">Supprimer</button>
-        </div>`;
-
     return `
-        <div class="${cardClass}" ${isDashboard ? `onclick="showVehicleDetail(${vehicle.id})"` : ''}>
+        <div class="${cardClass}" onclick="showVehicleDetail(${vehicle.id})">
             <div class="card-header">
                 <div>
                     <div class="vehicle-name">${escapeHTML(vehicle.name)}</div>
@@ -539,131 +506,11 @@ function vehicleCardHTML(vehicle, isDashboard) {
             </div>
             <div class="vehicle-info">
                 ${vehicle.engine ? `Motorisation: ${escapeHTML(vehicle.engine)}<br>` : ''}
-                Kilométrage: ${vehicle.mileage.toLocaleString('fr-FR')} km
+                Kilométrage: ${Number(vehicle.mileage).toLocaleString('fr-FR')} km
             </div>
             ${badge}
-            ${actions}
         </div>
     `;
-}
-
-function renderEntretiens() {
-    const container = document.getElementById('entretiens-list');
-
-    if (entretiens.length === 0) {
-        container.innerHTML = `
-            <div class="empty-state">
-                <p>Aucun entretien planifié.</p>
-                <button class="btn btn-primary" onclick="openEntretienModal()">+ Planifier un entretien</button>
-            </div>`;
-        return;
-    }
-
-    // Group by vehicle
-    const grouped = {};
-    entretiens.forEach(e => {
-        if (!grouped[e.vehicleId]) grouped[e.vehicleId] = [];
-        grouped[e.vehicleId].push(e);
-    });
-
-    let html = '';
-    Object.entries(grouped).forEach(([vehicleId, items]) => {
-        const vehicle = vehicles.find(v => v.id === parseInt(vehicleId));
-        if (!vehicle) return;
-
-        html += `
-            <div class="card">
-                <div class="card-header">
-                    <div>
-                        <div class="card-title">${escapeHTML(vehicle.name)}</div>
-                        <div class="card-subtitle">${escapeHTML(vehicle.plate)}</div>
-                    </div>
-                    <button class="btn btn-sm btn-primary" onclick="openEntretienModal(null, ${vehicle.id})">+ Ajouter</button>
-                </div>
-                ${items.map(e => entretienItemHTML(e, vehicle)).join('')}
-            </div>
-        `;
-    });
-
-    container.innerHTML = html;
-}
-
-function entretienItemHTML(entretien, vehicle) {
-    const status = computeEntretienStatus(entretien, vehicle);
-    const typeInfo = ENTRETIEN_TYPES[entretien.type] || { label: entretien.type };
-
-    let statusClass = 'status-ok';
-    let statusText = 'OK';
-    if (status.status === 'na') { statusClass = 'status-na'; statusText = 'N/A'; }
-    else if (status.status === 'danger') { statusClass = 'status-danger'; statusText = 'En retard'; }
-    else if (status.status === 'warning') { statusClass = 'status-warning'; statusText = 'Bientôt'; }
-
-    let nextInfo = '';
-    if (status.status !== 'na') {
-        const parts = [];
-        if (status.nextKm) parts.push(`≈ ${status.nextKm.toLocaleString('fr-FR')} km`);
-        if (status.nextDate) parts.push(`≈ ${formatDate(status.nextDate)}`);
-        nextInfo = parts.length ? `Prochain: ${parts.join(' ou ')}` : '';
-    }
-
-    return `
-        <div class="entretien-item">
-            <div class="entretien-info">
-                <h4>${typeInfo.label}</h4>
-                <p>
-                    ${entretien.lastKm ? `Dernier: ${entretien.lastKm.toLocaleString('fr-FR')} km` : ''}
-                    ${entretien.lastDate ? ` · ${formatDate(entretien.lastDate)}` : ''}
-                    ${nextInfo ? `<br>${nextInfo}` : ''}
-                </p>
-            </div>
-            <div style="display:flex; gap:0.5rem; align-items:center;">
-                <span class="entretien-status ${statusClass}">${statusText}</span>
-                <button class="btn btn-sm btn-secondary" onclick="openEntretienModal(${entretien.id})">Modifier</button>
-                <button class="btn btn-sm btn-danger" onclick="deleteEntretien(${entretien.id})">×</button>
-            </div>
-        </div>
-    `;
-}
-
-function renderFactures() {
-    const container = document.getElementById('factures-list');
-
-    if (factures.length === 0) {
-        container.innerHTML = `
-            <div class="empty-state">
-                <p>Aucune facture enregistrée.</p>
-                <button class="btn btn-primary" onclick="openFactureModal()">+ Ajouter une facture</button>
-            </div>`;
-        return;
-    }
-
-    // Sort by date descending
-    const sorted = [...factures].sort((a, b) => new Date(b.date) - new Date(a.date));
-
-    container.innerHTML = sorted.map(f => {
-        const vehicle = vehicles.find(v => v.id === f.vehicleId);
-        const vehicleName = vehicle ? vehicle.name : 'Véhicule supprimé';
-        const typesLabels = f.types.map(t => ENTRETIEN_TYPES[t]?.label || t);
-
-        return `
-            <div class="facture-item">
-                <div class="facture-header">
-                    <div>
-                        <div class="facture-date">${formatDate(f.date)}</div>
-                        <div class="facture-details">${escapeHTML(vehicleName)} · ${f.km.toLocaleString('fr-FR')} km</div>
-                    </div>
-                    ${f.montant ? `<div class="facture-montant">${f.montant.toFixed(2)} €</div>` : ''}
-                </div>
-                ${f.garage ? `<div class="facture-details">Garage: ${escapeHTML(f.garage)}</div>` : ''}
-                ${typesLabels.length ? `<div class="facture-types">${typesLabels.map(t => `<span class="type-tag">${t}</span>`).join('')}</div>` : ''}
-                ${f.notes ? `<div class="facture-details mt-1">${escapeHTML(f.notes)}</div>` : ''}
-                <div class="card-actions mt-1">
-                    <button class="btn btn-sm btn-secondary" onclick="openFactureModal(${f.id})">Modifier</button>
-                    <button class="btn btn-sm btn-danger" onclick="deleteFacture(${f.id})">Supprimer</button>
-                </div>
-            </div>
-        `;
-    }).join('');
 }
 
 // ===== Pleins d'essence =====
@@ -764,7 +611,7 @@ async function handleFillupSubmit(e) {
         }
         await loadData();
         renderAll();
-        closeAllModals();
+        closeModalsAndRefreshDetail();
     } catch (err) {
         alert('Erreur : ' + err.message);
     }
@@ -990,7 +837,11 @@ function showVehicleDetail(vehicleId) {
                             <h4>${typeInfo.label}</h4>
                             <p>${e.lastKm ? `${e.lastKm.toLocaleString('fr-FR')} km` : ''} ${e.lastDate ? `· ${formatDate(e.lastDate)}` : ''}</p>
                         </div>
-                        <span class="entretien-status ${statusClass}">${statusText}</span>
+                        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+                            <span class="entretien-status ${statusClass}">${statusText}</span>
+                            <button class="btn btn-sm btn-secondary" onclick="openEntretienModal(${e.id})">Modifier</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteEntretien(${e.id})">Supprimer</button>
+                        </div>
                     </div>
                 `;
             }).join('') : '<p class="text-muted">Aucun entretien planifié.</p>'}
@@ -1009,15 +860,19 @@ function showVehicleDetail(vehicleId) {
 
         <div class="detail-section">
             <h3>Historique (${vehicleFactures.length} facture(s))</h3>
-            ${vehicleFactures.length ? vehicleFactures.slice(0, 5).map(f => {
+            ${vehicleFactures.length ? vehicleFactures.map(f => {
                 const typesLabels = f.types.map(t => ENTRETIEN_TYPES[t]?.label || t);
                 return `
                     <div class="detail-row">
                         <div>
                             <span class="detail-value">${formatDate(f.date)}</span>
-                            <span class="detail-label"> · ${f.km.toLocaleString('fr-FR')} km</span>
-                            ${f.montant ? `<span class="detail-value text-primary"> · ${f.montant.toFixed(2)} €</span>` : ''}
+                            <span class="detail-label"> · ${Number(f.km).toLocaleString('fr-FR')} km</span>
+                            ${f.montant ? `<span class="detail-value text-primary"> · ${Number(f.montant).toFixed(2)} €</span>` : ''}
                             ${typesLabels.length ? `<br><span class="detail-label">${typesLabels.join(', ')}</span>` : ''}
+                        </div>
+                        <div style="display:flex; gap:0.25rem; flex-shrink:0;">
+                            <button class="btn btn-sm btn-secondary" onclick="openFactureModal(${f.id})">Modifier</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteFacture(${f.id})">Supprimer</button>
                         </div>
                     </div>
                 `;
@@ -1026,8 +881,9 @@ function showVehicleDetail(vehicleId) {
         </div>
 
         <div class="form-actions">
-            <button class="btn btn-secondary modal-close-btn">Fermer</button>
-            <button class="btn btn-primary" onclick="openVehicleModal(${vehicle.id})">Modifier le véhicule</button>
+            <button class="btn btn-danger" onclick="deleteVehicle(${vehicle.id})" style="margin-right:auto;">Supprimer le véhicule</button>
+            <button class="btn btn-secondary" onclick="closeAllModals()">Fermer</button>
+            <button class="btn btn-primary" onclick="document.getElementById('modal-vehicle-detail').classList.remove('active'); openVehicleModal(${vehicle.id})">Modifier le véhicule</button>
         </div>
     `;
 
@@ -1154,19 +1010,6 @@ function computeVehicleAlerts(vehicleId) {
     return alerts;
 }
 
-function computeAllAlerts() {
-    let allAlerts = [];
-    vehicles.forEach(v => {
-        allAlerts = allAlerts.concat(computeVehicleAlerts(v.id));
-    });
-    // Sort: danger first, then by vehicle name
-    return allAlerts.sort((a, b) => {
-        if (a.level === 'danger' && b.level !== 'danger') return -1;
-        if (a.level !== 'danger' && b.level === 'danger') return 1;
-        return a.vehicleName.localeCompare(b.vehicleName);
-    });
-}
-
 // ===== Delete operations =====
 async function deleteVehicle(id) {
     const vehicle = vehicles.find(v => v.id === id);
@@ -1182,6 +1025,7 @@ async function deleteVehicle(id) {
     for (const f of vFillups) await dbRemove(DB_STORES.FILLUPS, f.id);
 
     await loadData();
+    closeAllModals();
     renderAll();
 }
 
@@ -1190,6 +1034,7 @@ async function deleteEntretien(id) {
     await dbRemove(DB_STORES.ENTRETIENS, id);
     await loadData();
     renderAll();
+    refreshVehicleDetailIfOpen();
 }
 
 async function deleteFacture(id) {
@@ -1197,6 +1042,7 @@ async function deleteFacture(id) {
     await dbRemove(DB_STORES.FACTURES, id);
     await loadData();
     renderAll();
+    refreshVehicleDetailIfOpen();
 }
 
 // ===== Settings & Cloud Sync =====
