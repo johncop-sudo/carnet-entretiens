@@ -524,10 +524,28 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
     padding: 0.75rem;
-    background: var(--gray-50);
+    background: var(--white);
+    border: 2px solid var(--gray-200);
     border-radius: var(--radius-sm);
     margin-bottom: 0.5rem;
+}
+
+.entretien-item.ok {
+    border-color: var(--success);
+}
+
+.entretien-item.warning {
+    border-color: var(--warning);
+}
+
+.entretien-item.danger {
+    border-color: var(--danger);
+}
+
+.entretien-item.na {
+    border-color: var(--gray-300);
 }
 
 .entretien-info h4 {

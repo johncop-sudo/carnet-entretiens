@@ -23,6 +23,7 @@ let factures = [];
 let fillups = [];
 let currentVehicleId = null;
 let fillupFormVisible = false;
+let returnToDetail = false;
 
 // ===== Initialization =====
 document.addEventListener('DOMContentLoaded', async () => {
@@ -149,6 +150,7 @@ function closeAllModals() {
     document.querySelectorAll('.modal').forEach(modal => {
         modal.classList.remove('active');
     });
+    returnToDetail = false;
 }
 
 function refreshVehicleDetailIfOpen() {
@@ -159,9 +161,31 @@ function refreshVehicleDetailIfOpen() {
 }
 
 function closeModalsAndRefreshDetail() {
-    const detailWasOpen = document.getElementById('modal-vehicle-detail').classList.contains('active');
+    const detailWasOpen = document.getElementById('modal-vehicle-detail').classList.contains('active') || returnToDetail;
     closeAllModals();
-    if (detailWasOpen) refreshVehicleDetailIfOpen();
+    if (detailWasOpen && currentVehicleId && vehicles.some(v => v.id === currentVehicleId)) {
+        showVehicleDetail(currentVehicleId);
+    }
+}
+
+// Ouverture d'une modale depuis la fiche véhicule :
+// la fiche se ferme d'abord (sinon elle masquerait la modale), et on mémorise le retour.
+function detailOpenVehicle(vehicleId) {
+    returnToDetail = true;
+    document.getElementById('modal-vehicle-detail').classList.remove('active');
+    openVehicleModal(vehicleId);
+}
+
+function detailOpenEntretien(entretienId, vehicleId) {
+    returnToDetail = true;
+    document.getElementById('modal-vehicle-detail').classList.remove('active');
+    openEntretienModal(entretienId, vehicleId);
+}
+
+function detailOpenFacture(factureId, vehicleId) {
+    returnToDetail = true;
+    document.getElementById('modal-vehicle-detail').classList.remove('active');
+    openFactureModal(factureId, vehicleId);
 }
 
 function openVehicleModal(vehicleId = null) {
@@ -826,26 +850,25 @@ function showVehicleDetail(vehicleId) {
             ${vehicleEntretiens.length ? vehicleEntretiens.map(e => {
                 const status = computeEntretienStatus(e, vehicle);
                 const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
-                let statusClass = 'status-ok';
+                let itemClass = 'ok';
                 let statusText = 'OK';
-                if (status.status === 'na') { statusClass = 'status-na'; statusText = 'N/A'; }
-                else if (status.status === 'danger') { statusClass = 'status-danger'; statusText = 'En retard'; }
-                else if (status.status === 'warning') { statusClass = 'status-warning'; statusText = 'Bientôt'; }
+                if (status.status === 'na') { itemClass = 'na'; statusText = 'N/A'; }
+                else if (status.status === 'danger') { itemClass = 'danger'; statusText = 'En retard'; }
+                else if (status.status === 'warning') { itemClass = 'warning'; statusText = 'Bientôt'; }
                 return `
-                    <div class="entretien-item">
+                    <div class="entretien-item ${itemClass}" title="${statusText}">
                         <div class="entretien-info">
                             <h4>${typeInfo.label}</h4>
-                            <p>${e.lastKm ? `${e.lastKm.toLocaleString('fr-FR')} km` : ''} ${e.lastDate ? `· ${formatDate(e.lastDate)}` : ''}</p>
+                            <p>${e.lastKm ? `${Number(e.lastKm).toLocaleString('fr-FR')} km` : ''} ${e.lastDate ? `· ${formatDate(e.lastDate)}` : ''}</p>
                         </div>
                         <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-                            <span class="entretien-status ${statusClass}">${statusText}</span>
-                            <button class="btn btn-sm btn-secondary" onclick="openEntretienModal(${e.id})">Modifier</button>
+                            <button class="btn btn-sm btn-secondary" onclick="detailOpenEntretien(${e.id}, ${vehicle.id})">Modifier</button>
                             <button class="btn btn-sm btn-danger" onclick="deleteEntretien(${e.id})">Supprimer</button>
                         </div>
                     </div>
                 `;
             }).join('') : '<p class="text-muted">Aucun entretien planifié.</p>'}
-            <button class="btn btn-sm btn-primary mt-1" onclick="openEntretienModal(null, ${vehicle.id})">+ Planifier un entretien</button>
+            <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenEntretien(null, ${vehicle.id})">+ Planifier un entretien</button>
         </div>
 
         <div class="detail-section">
@@ -871,19 +894,19 @@ function showVehicleDetail(vehicleId) {
                             ${typesLabels.length ? `<br><span class="detail-label">${typesLabels.join(', ')}</span>` : ''}
                         </div>
                         <div style="display:flex; gap:0.25rem; flex-shrink:0;">
-                            <button class="btn btn-sm btn-secondary" onclick="openFactureModal(${f.id})">Modifier</button>
+                            <button class="btn btn-sm btn-secondary" onclick="detailOpenFacture(${f.id}, ${vehicle.id})">Modifier</button>
                             <button class="btn btn-sm btn-danger" onclick="deleteFacture(${f.id})">Supprimer</button>
                         </div>
                     </div>
                 `;
             }).join('') : '<p class="text-muted">Aucune facture.</p>'}
-            <button class="btn btn-sm btn-primary mt-1" onclick="openFactureModal(null, ${vehicle.id})">+ Ajouter une facture</button>
+            <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenFacture(null, ${vehicle.id})">+ Ajouter une facture</button>
         </div>
 
         <div class="form-actions">
             <button class="btn btn-danger" onclick="deleteVehicle(${vehicle.id})" style="margin-right:auto;">Supprimer le véhicule</button>
             <button class="btn btn-secondary" onclick="closeAllModals()">Fermer</button>
-            <button class="btn btn-primary" onclick="document.getElementById('modal-vehicle-detail').classList.remove('active'); openVehicleModal(${vehicle.id})">Modifier le véhicule</button>
+            <button class="btn btn-primary" onclick="detailOpenVehicle(${vehicle.id})">Modifier le véhicule</button>
         </div>
     `;
 
