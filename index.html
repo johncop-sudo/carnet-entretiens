@@ -14,13 +14,13 @@
 <body>
     <div id="app">
         <header class="app-header">
-            <h1>🚗 Carnet d'Entretiens</h1>
+            <h1>Carnet d'Entretiens</h1>
             <nav class="tab-nav">
                 <button class="tab-btn active" data-tab="dashboard">Tableau de bord</button>
                 <button class="tab-btn" data-tab="vehicules">Véhicules</button>
                 <button class="tab-btn" data-tab="entretiens">Entretiens</button>
                 <button class="tab-btn" data-tab="factures">Factures</button>
-                <button class="tab-btn" data-tab="essence">⛽ Essence</button>
+                <button class="tab-btn" data-tab="essence">Essence</button>
                 <button class="tab-btn" data-tab="reglages">Réglages</button>
             </nav>
             <div id="sync-banner" class="sync-banner" style="display:none"></div>
@@ -29,10 +29,14 @@
         <main class="app-main">
             <!-- Tableau de bord -->
             <section id="tab-dashboard" class="tab-content active">
-                <div class="card" id="quick-fillup-card">
+                <div class="section-header">
+                    <h2>Tableau de bord</h2>
+                    <button class="btn btn-primary" id="btn-toggle-fillup">Station essence</button>
+                </div>
+                <div class="card" id="quick-fillup-card" style="display:none">
                     <div class="card-header">
                         <div>
-                            <div class="card-title">⛽ Plein d'essence rapide</div>
+                            <div class="card-title">Nouveau plein d'essence</div>
                             <div class="card-subtitle">Enregistrez votre plein en quelques secondes</div>
                         </div>
                     </div>
@@ -87,7 +91,7 @@
             <!-- Essence : pleins, consommations, budget -->
             <section id="tab-essence" class="tab-content">
                 <div class="section-header">
-                    <h2>⛽ Suivi Essence</h2>
+                    <h2>Suivi Essence</h2>
                     <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                         <select id="essence-vehicle-filter" style="padding:0.5rem; border:1px solid var(--gray-300); border-radius:var(--radius-sm);">
                             <option value="all">Tous les véhicules</option>
@@ -395,6 +399,7 @@
                         <textarea id="facture-notes" rows="2" placeholder="Notes..."></textarea>
                     </div>
                 </div>
+                <div id="facture-entretiens-info" class="facture-entretiens-info" style="display:none"></div>
                 <div class="form-actions">
                     <button type="button" class="btn btn-secondary modal-close-btn">Annuler</button>
                     <button type="submit" class="btn btn-primary">Enregistrer</button>

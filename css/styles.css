@@ -225,12 +225,20 @@ body {
     transform: translateY(-2px);
 }
 
-.vehicle-card.has-alerts {
+.vehicle-card.status-ok {
+    border-color: var(--success);
+}
+
+.vehicle-card.status-warning {
+    border-color: var(--warning);
+}
+
+.vehicle-card.status-danger {
     border-color: var(--danger);
 }
 
-.vehicle-card.has-warnings {
-    border-color: var(--warning);
+.vehicle-card.status-neutral {
+    border-color: var(--gray-200);
 }
 
 .vehicle-name {
@@ -286,11 +294,6 @@ body {
 .alert-warning {
     background: var(--warning-light);
     border-left: 4px solid var(--warning);
-}
-
-.alert-icon {
-    font-size: 1.25rem;
-    flex-shrink: 0;
 }
 
 .alert-content h4 {
@@ -441,11 +444,6 @@ body {
     text-align: center;
     padding: 3rem 1rem;
     color: var(--gray-500);
-}
-
-.empty-state-icon {
-    font-size: 3rem;
-    margin-bottom: 1rem;
 }
 
 .empty-state p {
@@ -606,6 +604,17 @@ body {
     .modal-content {
         padding: 1rem;
     }
+}
+
+/* ===== Facture : entretiens liés ===== */
+.facture-entretiens-info {
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    line-height: 1.6;
 }
 
 /* ===== Sync Banner ===== */

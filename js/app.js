@@ -22,6 +22,7 @@ let entretiens = [];
 let factures = [];
 let fillups = [];
 let currentVehicleId = null;
+let fillupFormVisible = false;
 
 // ===== Initialization =====
 document.addEventListener('DOMContentLoaded', async () => {
@@ -111,6 +112,18 @@ function setupEventListeners() {
         const v = vehicles.find(x => x.id === parseInt(document.getElementById('fillup-vehicle').value));
         if (v) document.getElementById('fillup-km').value = v.mileage;
     });
+    document.getElementById('btn-toggle-fillup').addEventListener('click', toggleFillupForm);
+    document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
+}
+
+function toggleFillupForm() {
+    if (!vehicles.length) {
+        alert('Ajoutez d\'abord un véhicule dans l\'onglet Véhicules.');
+        return;
+    }
+    fillupFormVisible = !fillupFormVisible;
+    document.getElementById('quick-fillup-card').style.display = fillupFormVisible ? 'block' : 'none';
+    document.getElementById('btn-toggle-fillup').textContent = fillupFormVisible ? 'Fermer' : 'Station essence';
 }
 
 // ===== Navigation =====
@@ -202,6 +215,7 @@ function openFactureModal(factureId = null, preselectedVehicleId = null) {
 
     populateVehicleSelect('facture-vehicle', preselectedVehicleId);
     populateFactureTypeCheckboxes();
+    updateFactureEntretiensInfo();
 
     if (factureId) {
         const facture = factures.find(f => f.id === factureId);
@@ -247,6 +261,25 @@ function populateFactureTypeCheckboxes() {
         label.appendChild(document.createTextNode(type.label));
         container.appendChild(label);
     });
+}
+
+function updateFactureEntretiensInfo() {
+    const vehicleId = parseInt(document.getElementById('facture-vehicle').value);
+    const container = document.getElementById('facture-entretiens-info');
+    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId);
+    if (!vehicleId || !vehicleEntretiens.length) {
+        container.style.display = 'none';
+        return;
+    }
+    container.style.display = 'block';
+    container.innerHTML =
+        '<strong>Entretiens planifiés pour ce véhicule :</strong><br>' +
+        vehicleEntretiens.map(e => {
+            const t = ENTRETIEN_TYPES[e.type] || { label: e.type };
+            const last = e.lastDate ? `dernier le ${formatDate(e.lastDate)}` : 'jamais réalisé';
+            return `${t.label} — ${last}`;
+        }).join('<br>') +
+        '<br><span class="text-muted">En enregistrant la facture, les types d\'entretien cochés mettront à jour la date et le kilométrage de ces entretiens.</span>';
 }
 
 function toggleEntretienFields() {
@@ -381,6 +414,17 @@ async function handleFactureSubmit(e) {
             await dbPut(DB_STORES.VEHICLES, vehicle);
         }
 
+        // Synchroniser les entretiens planifiés avec la facture :
+        // les types cochés sont marqués comme réalisés à cette date et ce kilométrage
+        for (const type of types) {
+            const entretien = entretiens.find(e => e.vehicleId === facture.vehicleId && e.type === type);
+            if (entretien) {
+                entretien.lastDate = facture.date;
+                entretien.lastKm = facture.km;
+                await dbPut(DB_STORES.ENTRETIENS, entretien);
+            }
+        }
+
         await loadData();
         renderAll();
         closeAllModals();
@@ -404,7 +448,7 @@ function renderDashboard() {
     const overviewContainer = document.getElementById('vehicles-overview');
     const quickCard = document.getElementById('quick-fillup-card');
 
-    quickCard.style.display = vehicles.length ? 'block' : 'none';
+    quickCard.style.display = (vehicles.length && fillupFormVisible) ? 'block' : 'none';
 
     const alerts = computeAllAlerts();
 
@@ -412,7 +456,6 @@ function renderDashboard() {
     if (alerts.length === 0) {
         alertsContainer.innerHTML = `
             <div class="alert" style="background: var(--success-light); border-left-color: var(--success);">
-                <span class="alert-icon">✅</span>
                 <div class="alert-content">
                     <h4>Aucune alerte</h4>
                     <p>Tous vos entretiens sont à jour.</p>
@@ -421,7 +464,6 @@ function renderDashboard() {
     } else {
         alertsContainer.innerHTML = alerts.map(alert => `
             <div class="alert alert-${alert.level}">
-                <span class="alert-icon">${alert.level === 'danger' ? '🚨' : '⚠️'}</span>
                 <div class="alert-content">
                     <h4>${alert.vehicleName} — ${alert.typeLabel}</h4>
                     <p>${alert.message}</p>
@@ -434,7 +476,6 @@ function renderDashboard() {
     if (vehicles.length === 0) {
         overviewContainer.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">🚗</div>
                 <p>Vous n'avez pas encore de véhicule.</p>
                 <button class="btn btn-primary" onclick="openVehicleModal()">+ Ajouter votre premier véhicule</button>
             </div>`;
@@ -449,7 +490,6 @@ function renderVehicles() {
     if (vehicles.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">🚗</div>
                 <p>Vous n'avez pas encore de véhicule.</p>
                 <button class="btn btn-primary" onclick="openVehicleModal()">+ Ajouter votre premier véhicule</button>
             </div>`;
@@ -465,8 +505,11 @@ function vehicleCardHTML(vehicle, isDashboard) {
     const hasWarning = vehicleAlerts.some(a => a.level === 'warning');
 
     let cardClass = 'vehicle-card';
-    if (hasDanger) cardClass += ' has-alerts';
-    else if (hasWarning) cardClass += ' has-warnings';
+    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicle.id);
+    if (!vehicleEntretiens.length) cardClass += ' status-neutral';
+    else if (hasDanger) cardClass += ' status-danger';
+    else if (hasWarning) cardClass += ' status-warning';
+    else cardClass += ' status-ok';
 
     let badge = '';
     if (hasDanger) {
@@ -510,7 +553,6 @@ function renderEntretiens() {
     if (entretiens.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">🔧</div>
                 <p>Aucun entretien planifié.</p>
                 <button class="btn btn-primary" onclick="openEntretienModal()">+ Planifier un entretien</button>
             </div>`;
@@ -589,7 +631,6 @@ function renderFactures() {
     if (factures.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">🧾</div>
                 <p>Aucune facture enregistrée.</p>
                 <button class="btn btn-primary" onclick="openFactureModal()">+ Ajouter une facture</button>
             </div>`;
@@ -786,7 +827,6 @@ function renderFillups() {
     if (!filtered.length) {
         list.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">⛽</div>
                 <p>Aucun plein enregistré.</p>
                 <button class="btn btn-primary" onclick="openFillupModal()">+ Enregistrer un plein</button>
             </div>`;
@@ -897,6 +937,21 @@ function showVehicleDetail(vehicleId) {
     currentVehicleId = vehicleId;
     const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId);
     const vehicleFactures = factures.filter(f => f.vehicleId === vehicleId).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const vehicleFillups = fillups.filter(f => f.vehicleId === vehicleId);
+    const consumptionMap = computeConsumptionMap();
+    let sumLiters = 0;
+    let sumDistance = 0;
+    let totalFuelCost = 0;
+    let totalLiters = 0;
+    vehicleFillups.forEach(f => {
+        totalFuelCost += Number(f.totalCost || 0);
+        totalLiters += Number(f.liters || 0);
+        const c = consumptionMap[f.id];
+        if (c) { sumLiters += c.liters; sumDistance += c.distance; }
+    });
+    const avgConso = sumDistance > 0 ? (sumLiters / sumDistance) * 100 : null;
+    const avgFuelPrice = totalLiters > 0 ? totalFuelCost / totalLiters : null;
+    const lastFillup = [...vehicleFillups].sort((a, b) => Number(b.km) - Number(a.km))[0];
 
     const content = `
         <h2>${escapeHTML(vehicle.name)}</h2>
@@ -940,6 +995,16 @@ function showVehicleDetail(vehicleId) {
                 `;
             }).join('') : '<p class="text-muted">Aucun entretien planifié.</p>'}
             <button class="btn btn-sm btn-primary mt-1" onclick="openEntretienModal(null, ${vehicle.id})">+ Planifier un entretien</button>
+        </div>
+
+        <div class="detail-section">
+            <h3>Consommation</h3>
+            ${detailRow('Consommation moyenne', avgConso !== null ? `${avgConso.toFixed(1)} L/100 km` : 'Données insuffisantes')}
+            ${detailRow('Dernier plein', lastFillup ? `${formatDate(lastFillup.date)} · ${Number(lastFillup.km).toLocaleString('fr-FR')} km` : 'Aucun')}
+            ${lastFillup && lastFillup.liters ? detailRow('Dernier plein (volume)', `${Number(lastFillup.liters).toFixed(2)} L`) : ''}
+            ${detailRow('Budget essence total', `${totalFuelCost.toFixed(2)} €`)}
+            ${avgFuelPrice !== null ? detailRow('Prix moyen au litre', `${avgFuelPrice.toFixed(3)} €`) : ''}
+            ${detailRow('Nombre de pleins', vehicleFillups.length)}
         </div>
 
         <div class="detail-section">
@@ -1160,11 +1225,11 @@ function renderSettings() {
     if (connected) {
         banner.style.display = 'block';
         banner.className = 'sync-banner sync-ok';
-        banner.textContent = '☁️ Synchronisation cloud active — les données sont partagées entre vos appareils';
+        banner.textContent = 'Synchronisation cloud active — les données sont partagées entre vos appareils';
     } else if (configured) {
         banner.style.display = 'block';
         banner.className = 'sync-banner sync-warning';
-        banner.textContent = '⚠️ Backend configuré mais non connecté — rendez-vous dans Réglages';
+        banner.textContent = 'Backend configuré mais non connecté — rendez-vous dans Réglages';
     } else {
         banner.style.display = 'none';
     }
@@ -1174,15 +1239,15 @@ function renderSettings() {
     const statusDetail = document.getElementById('sync-status-detail');
     if (connected) {
         const session = getSupabaseSession();
-        statusText.textContent = '☁️ Mode cloud (Supabase)';
+        statusText.textContent = 'Mode cloud (Supabase)';
         statusText.className = 'card-title text-success';
         statusDetail.textContent = `Connecté ${session.user && session.user.email ? 'en tant que ' + session.user.email : ''}. Les données se synchronisent automatiquement toutes les 30 secondes.`;
     } else if (configured) {
-        statusText.textContent = '⚠️ Configuré, non connecté';
+        statusText.textContent = 'Configuré, non connecté';
         statusText.className = 'card-title text-warning';
         statusDetail.textContent = 'Entrez vos identifiants ci-dessous pour vous connecter ou créer un compte.';
     } else {
-        statusText.textContent = '📱 Mode local (sur cet appareil uniquement)';
+        statusText.textContent = 'Mode local (sur cet appareil uniquement)';
         statusText.className = 'card-title';
         statusDetail.textContent = 'Configurez un backend Supabase gratuit pour partager le carnet entre plusieurs téléphones.';
     }
