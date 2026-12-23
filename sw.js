@@ -1,4 +1,4 @@
-const CACHE_NAME = 'carnet-entretiens-v1';
+const CACHE_NAME = 'carnet-entretiens-v2';
 const ASSETS = [
     './',
     './index.html',
@@ -6,7 +6,8 @@ const ASSETS = [
     './js/db.js',
     './js/app.js',
     './manifest.json',
-    './icons/icon.svg'
+    './icons/icon.svg',
+    './supabase/schema.sql'
 ];
 
 self.addEventListener('install', (event) => {

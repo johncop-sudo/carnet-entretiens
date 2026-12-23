@@ -608,6 +608,25 @@ body {
     }
 }
 
+/* ===== Sync Banner ===== */
+.sync-banner {
+    margin-top: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.sync-ok {
+    background: var(--success-light);
+    color: var(--success);
+}
+
+.sync-warning {
+    background: var(--warning-light);
+    color: var(--warning);
+}
+
 /* ===== Utility ===== */
 .text-danger { color: var(--danger); }
 .text-warning { color: var(--warning); }

@@ -28,13 +28,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadData();
     setupEventListeners();
     renderAll();
+    renderSettings();
     registerServiceWorker();
+    startAutoRefresh();
 });
 
 async function loadData() {
-    vehicles = await getAll(DB_STORES.VEHICLES);
-    entretiens = await getAll(DB_STORES.ENTRETIENS);
-    factures = await getAll(DB_STORES.FACTURES);
+    vehicles = await dbGetAll(DB_STORES.VEHICLES);
+    entretiens = await dbGetAll(DB_STORES.ENTRETIENS);
+    factures = await dbGetAll(DB_STORES.FACTURES);
+}
+
+let autoRefreshTimer = null;
+function startAutoRefresh() {
+    if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+    autoRefreshTimer = setInterval(async () => {
+        if (getDataMode() === 'supabase' && isCloudConnected()) {
+            try {
+                await loadData();
+                renderAll();
+                renderSettings();
+            } catch (e) { /* erreur réseau temporaires ignorée */ }
+        }
+    }, 30000);
 }
 
 function setupEventListeners() {
@@ -67,6 +83,18 @@ function setupEventListeners() {
 
     // Entretien frequency type change
     document.getElementById('entretien-frequency-type').addEventListener('change', toggleEntretienFields);
+
+    // ===== Réglages / Sync =====
+    document.getElementById('btn-refresh').addEventListener('click', async () => {
+        await refreshData();
+    });
+    document.getElementById('btn-supabase-save').addEventListener('click', handleSaveSupabaseConfig);
+    document.getElementById('btn-supabase-clear').addEventListener('click', handleClearSupabaseConfig);
+    document.getElementById('btn-copy-sql').addEventListener('click', copySchemaSql);
+    document.getElementById('btn-signin').addEventListener('click', handleSignIn);
+    document.getElementById('btn-signup').addEventListener('click', handleSignUp);
+    document.getElementById('btn-signout').addEventListener('click', handleSignOut);
+    document.getElementById('btn-migrate').addEventListener('click', handleMigrate);
 }
 
 // ===== Navigation =====
@@ -262,9 +290,9 @@ async function handleVehicleSubmit(e) {
     try {
         if (id) {
             vehicle.id = parseInt(id);
-            await put(DB_STORES.VEHICLES, vehicle);
+            await dbPut(DB_STORES.VEHICLES, vehicle);
         } else {
-            await add(DB_STORES.VEHICLES, vehicle);
+            await dbAdd(DB_STORES.VEHICLES, vehicle);
         }
         await loadData();
         renderAll();
@@ -294,9 +322,9 @@ async function handleEntretienSubmit(e) {
     try {
         if (id) {
             entretien.id = parseInt(id);
-            await put(DB_STORES.ENTRETIENS, entretien);
+            await dbPut(DB_STORES.ENTRETIENS, entretien);
         } else {
-            await add(DB_STORES.ENTRETIENS, entretien);
+            await dbAdd(DB_STORES.ENTRETIENS, entretien);
         }
         await loadData();
         renderAll();
@@ -325,16 +353,16 @@ async function handleFactureSubmit(e) {
     try {
         if (id) {
             facture.id = parseInt(id);
-            await put(DB_STORES.FACTURES, facture);
+            await dbPut(DB_STORES.FACTURES, facture);
         } else {
-            await add(DB_STORES.FACTURES, facture);
+            await dbAdd(DB_STORES.FACTURES, facture);
         }
 
         // Update vehicle mileage if this_km is higher
         const vehicle = vehicles.find(v => v.id === facture.vehicleId);
         if (vehicle && facture.km > vehicle.mileage) {
             vehicle.mileage = facture.km;
-            await put(DB_STORES.VEHICLES, vehicle);
+            await dbPut(DB_STORES.VEHICLES, vehicle);
         }
 
         await loadData();
@@ -795,11 +823,11 @@ async function deleteVehicle(id) {
     if (!vehicle) return;
     if (!confirm(`Supprimer le véhicule "${vehicle.name}" ?\n\nCela supprimera aussi tous ses entretiens et factures.`)) return;
 
-    await remove(DB_STORES.VEHICLES, id);
+    await dbRemove(DB_STORES.VEHICLES, id);
     const vEntretiens = entretiens.filter(e => e.vehicleId === id);
-    for (const e of vEntretiens) await remove(DB_STORES.ENTRETIENS, e.id);
+    for (const e of vEntretiens) await dbRemove(DB_STORES.ENTRETIENS, e.id);
     const vFactures = factures.filter(f => f.vehicleId === id);
-    for (const f of vFactures) await remove(DB_STORES.FACTURES, f.id);
+    for (const f of vFactures) await dbRemove(DB_STORES.FACTURES, f.id);
 
     await loadData();
     renderAll();
@@ -807,16 +835,200 @@ async function deleteVehicle(id) {
 
 async function deleteEntretien(id) {
     if (!confirm('Supprimer cet entretien ?')) return;
-    await remove(DB_STORES.ENTRETIENS, id);
+    await dbRemove(DB_STORES.ENTRETIENS, id);
     await loadData();
     renderAll();
 }
 
 async function deleteFacture(id) {
     if (!confirm('Supprimer cette facture ?')) return;
-    await remove(DB_STORES.FACTURES, id);
+    await dbRemove(DB_STORES.FACTURES, id);
     await loadData();
     renderAll();
+}
+
+// ===== Settings & Cloud Sync =====
+
+async function refreshData() {
+    const btn = document.getElementById('btn-refresh');
+    btn.disabled = true;
+    try {
+        await loadData();
+        renderAll();
+        renderSettings();
+    } catch (err) {
+        alert('Erreur de synchronisation : ' + err.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function renderSettings() {
+    const configured = isCloudConfigured();
+    const connected = isCloudConnected();
+    const mode = getDataMode();
+
+    // Bandeau de synchro
+    const banner = document.getElementById('sync-banner');
+    if (connected) {
+        banner.style.display = 'block';
+        banner.className = 'sync-banner sync-ok';
+        banner.textContent = '☁️ Synchronisation cloud active — les données sont partagées entre vos appareils';
+    } else if (configured) {
+        banner.style.display = 'block';
+        banner.className = 'sync-banner sync-warning';
+        banner.textContent = '⚠️ Backend configuré mais non connecté — rendez-vous dans Réglages';
+    } else {
+        banner.style.display = 'none';
+    }
+
+    // Statut
+    const statusText = document.getElementById('sync-status-text');
+    const statusDetail = document.getElementById('sync-status-detail');
+    if (connected) {
+        const session = getSupabaseSession();
+        statusText.textContent = '☁️ Mode cloud (Supabase)';
+        statusText.className = 'card-title text-success';
+        statusDetail.textContent = `Connecté ${session.user && session.user.email ? 'en tant que ' + session.user.email : ''}. Les données se synchronisent automatiquement toutes les 30 secondes.`;
+    } else if (configured) {
+        statusText.textContent = '⚠️ Configuré, non connecté';
+        statusText.className = 'card-title text-warning';
+        statusDetail.textContent = 'Entrez vos identifiants ci-dessous pour vous connecter ou créer un compte.';
+    } else {
+        statusText.textContent = '📱 Mode local (sur cet appareil uniquement)';
+        statusText.className = 'card-title';
+        statusDetail.textContent = 'Configurez un backend Supabase gratuit pour partager le carnet entre plusieurs téléphones.';
+    }
+
+    // Champ config
+    const cfg = getSupabaseConfig();
+    if (cfg && !document.getElementById('supabase-url').value) {
+        document.getElementById('supabase-url').value = cfg.url;
+        document.getElementById('supabase-key').value = cfg.key;
+    }
+
+    // Section auth
+    const cardAuth = document.getElementById('card-auth');
+    cardAuth.style.display = configured ? 'block' : 'none';
+    if (configured) {
+        const session = getSupabaseSession();
+        const loggedIn = connected && session;
+        document.getElementById('auth-logged-in').style.display = loggedIn ? 'block' : 'none';
+        document.getElementById('auth-logged-out').style.display = loggedIn ? 'none' : 'block';
+        document.getElementById('auth-status').textContent = loggedIn
+            ? 'Vous êtes connecté au cloud.'
+            : 'Connectez-vous ou créez un compte pour activer la synchro.';
+        if (loggedIn && session.user && session.user.email) {
+            document.getElementById('auth-email').textContent = session.user.email;
+        }
+    }
+
+    // Script SQL
+    loadSchemaSql();
+}
+
+let schemaSqlLoaded = false;
+async function loadSchemaSql() {
+    const pre = document.getElementById('supabase-schema-sql');
+    if (schemaSqlLoaded || !pre || pre.textContent !== 'Chargement...') return;
+    try {
+        const res = await fetch('supabase/schema.sql');
+        if (!res.ok) throw new Error('introuvable');
+        pre.textContent = await res.text();
+        schemaSqlLoaded = true;
+    } catch (e) {
+        pre.textContent = 'Impossible de charger le script SQL. Voir le fichier supabase/schema.sql dans le dépôt.';
+    }
+}
+
+function handleSaveSupabaseConfig() {
+    const url = document.getElementById('supabase-url').value.trim();
+    const key = document.getElementById('supabase-key').value.trim();
+    if (!url || !key) {
+        alert('Veuillez renseigner l\'URL du projet et la clé anon.');
+        return;
+    }
+    if (!url.startsWith('https://')) {
+        alert('L\'URL doit commencer par https://');
+        return;
+    }
+    saveSupabaseConfig(url, key);
+    renderSettings();
+    alert('Configuration enregistrée. Vous pouvez maintenant vous connecter ou créer un compte ci-dessous.');
+}
+
+function handleClearSupabaseConfig() {
+    if (!confirm('Effacer la configuration Supabase ? Les données cloud ne seront plus accessibles depuis cet appareil.')) return;
+    clearSupabaseConfig();
+    document.getElementById('supabase-url').value = '';
+    document.getElementById('supabase-key').value = '';
+    loadData().then(() => { renderAll(); renderSettings(); startAutoRefresh(); });
+}
+
+async function copySchemaSql() {
+    const pre = document.getElementById('supabase-schema-sql');
+    try {
+        await navigator.clipboard.writeText(pre.textContent);
+        alert('Script SQL copié ! Collez-le dans le SQL Editor de Supabase.');
+    } catch (e) {
+        alert('Copie impossible. Sélectionnez le texte manuellement.');
+    }
+}
+
+async function handleSignIn() {
+    const email = document.getElementById('auth-email-input').value.trim();
+    const password = document.getElementById('auth-password-input').value;
+    if (!email || !password) { alert('Email et mot de passe requis.'); return; }
+    try {
+        await sbSignIn(email, password);
+        await loadData();
+        renderAll();
+        renderSettings();
+        startAutoRefresh();
+    } catch (err) {
+        alert('Connexion impossible : ' + err.message);
+    }
+}
+
+async function handleSignUp() {
+    const email = document.getElementById('auth-email-input').value.trim();
+    const password = document.getElementById('auth-password-input').value;
+    if (!email || !password) { alert('Email et mot de passe requis.'); return; }
+    if (password.length < 6) { alert('Le mot de passe doit contenir au moins 6 caractères.'); return; }
+    try {
+        const result = await sbSignUp(email, password);
+        if (result.confirmed) {
+            await loadData();
+            renderAll();
+            renderSettings();
+            startAutoRefresh();
+        } else {
+            alert('Un email de confirmation a été envoyé. Cliquez sur le lien, puis reconnectez-vous.');
+        }
+    } catch (err) {
+        alert('Inscription impossible : ' + err.message);
+    }
+}
+
+async function handleSignOut() {
+    await sbSignOut();
+    await loadData();
+    renderAll();
+    renderSettings();
+    startAutoRefresh();
+}
+
+async function handleMigrate() {
+    if (!confirm('Importer les véhicules, entretiens et factures actuellement stockés sur cet appareil vers le cloud ?\n\nCette opération ne supprime pas les données locales.')) return;
+    try {
+        const result = await migrateLocalToCloud();
+        await loadData();
+        renderAll();
+        renderSettings();
+        alert(`Migration terminée : ${result.vehicles} véhicule(s), ${result.entretiens} entretien(s), ${result.factures} facture(s) importés.`);
+    } catch (err) {
+        alert('Migration impossible : ' + err.message);
+    }
 }
 
 // ===== Utils =====

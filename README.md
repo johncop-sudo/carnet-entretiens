@@ -1,6 +1,7 @@
 # 🚗 Carnet d'Entretiens
 
 Application web (PWA) pour gérer l'entretien de vos véhicules : kilométrage, factures, alertes d'entretien.
+Avec synchronisation cloud optionnelle (Supabase) pour partager le même carnet entre plusieurs téléphones.
 
 ## ✨ Fonctionnalités
 
@@ -10,8 +11,28 @@ Application web (PWA) pour gérer l'entretien de vos véhicules : kilométrage, 
 - **Alertes visuelles** :
   - 🟠 Orange : entretien à prévoir dans les 3 prochains mois
   - 🔴 Rouge : entretien en retard ou à faire dans la semaine
-- **100% hors-ligne** : les données sont stockées localement (IndexedDB)
+- **Hors-ligne** : les données sont stockées localement (IndexedDB) par défaut
+- **Synchronisation cloud (optionnelle)** : backend Supabase gratuit pour partager le carnet entre téléphones, avec authentification par email
 - **Installable** : utilisable comme une application native sur mobile et ordinateur
+
+## ☁️ Synchronisation entre téléphones (Supabase)
+
+Par défaut, l'application fonctionne en **mode local** : les données restent sur l'appareil.
+Pour partager le carnet (ex. vous et votre épouse sur vos téléphones respectifs) :
+
+1. Créez un compte gratuit sur [supabase.com](https://supabase.com) et un nouveau projet
+2. Dans **SQL Editor**, exécutez le script `supabase/schema.sql` (bouton "Copier" disponible dans l'app, onglet Réglages)
+3. Dans **Authentication > Settings**, désactivez "Confirm email" pour simplifier la connexion
+4. Récupérez l'**URL du projet** et la **clé anon** (Settings > API)
+5. Dans l'app, onglet **Réglages** : collez l'URL et la clé, puis enregistrez
+6. Créez un compte (ou connectez-vous) avec votre email
+7. Si vous aviez des données en local, cliquez sur **« Importer les données locales »**
+8. Sur l'autre téléphone : répétez les étapes 5 et 6 avec votre propre compte
+
+Les données se synchronisent automatiquement toutes les 30 secondes et à chaque modification.
+
+> Les données sont partagées entre tous les comptes configurés sur votre projet Supabase.
+> La grille de sécurité (RLS) autorise la lecture/écriture pour tout utilisateur connecté : c'est un carnet familial partagé.
 
 ## 📱 Installation
 
@@ -41,25 +62,30 @@ npx serve .
 
 Puis ouvrez http://localhost:8000
 
-> ⚠️ La PWA (service worker) nécessite HTTPS ou localhost pour fonctionner.
+> ⚠️ La PWA (service worker) et la synchro cloud nécessitent HTTPS ou localhost.
 
 ## 🗂️ Structure
 
 ```
-├── index.html          # Application principale (SPA)
-├── manifest.json       # Manifest PWA
-├── sw.js               # Service Worker (hors-ligne)
+├── index.html              # Application principale (SPA)
+├── manifest.json           # Manifest PWA
+├── sw.js                   # Service Worker (hors-ligne)
 ├── css/
-│   └── styles.css      # Styles
+│   └── styles.css          # Styles
 ├── js/
-│   ├── db.js           # Couche base de données (IndexedDB)
-│   └── app.js          # Logique applicative
-└── icons/              # Icônes PWA
+│   ├── db.js               # Couche données : IndexedDB local + Supabase cloud
+│   └── app.js              # Logique applicative
+├── supabase/
+│   └── schema.sql          # Script de création des tables Supabase
+└── icons/                  # Icônes PWA
 ```
 
 ## 🔒 Données
 
-Toutes les données sont stockées **localement** dans votre navigateur (IndexedDB). Aucune donnée n'est envoyée à un serveur. Pensez à exporter régulièrement vos données si vous changez d'appareil ou de navigateur.
+- **Mode local** : données stockées dans le navigateur (IndexedDB), aucun envoi vers un serveur.
+- **Mode cloud** : données stockées dans votre projet Supabase (PostgreSQL), accessibles depuis vos appareils connectés avec votre compte.
+
+Pensez à exporter régulièrement vos données si vous changez d'appareil ou de navigateur en mode local.
 
 ## 📄 Licence
 

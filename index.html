@@ -20,7 +20,9 @@
                 <button class="tab-btn" data-tab="vehicules">Véhicules</button>
                 <button class="tab-btn" data-tab="entretiens">Entretiens</button>
                 <button class="tab-btn" data-tab="factures">Factures</button>
+                <button class="tab-btn" data-tab="reglages">Réglages</button>
             </nav>
+            <div id="sync-banner" class="sync-banner" style="display:none"></div>
         </header>
 
         <main class="app-main">
@@ -46,6 +48,87 @@
                     <button class="btn btn-primary" id="btn-add-entretien">+ Nouvel entretien</button>
                 </div>
                 <div id="entretiens-list"></div>
+            </section>
+
+            <!-- Réglages -->
+            <section id="tab-reglages" class="tab-content">
+                <div class="section-header">
+                    <h2>Réglages & Synchronisation</h2>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">État de la synchronisation</div>
+                            <div class="card-subtitle" id="sync-status-text">Chargement...</div>
+                        </div>
+                        <button class="btn btn-sm btn-secondary" id="btn-refresh" title="Actualiser les données">↻ Actualiser</button>
+                    </div>
+                    <div id="sync-status-detail" class="text-muted" style="font-size:0.85rem"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">1. Connexion au backend Supabase</div>
+                            <div class="card-subtitle">Créez un projet gratuit sur supabase.com, puis collez vos identifiants ci-dessous</div>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group form-full">
+                            <label for="supabase-url">URL du projet Supabase</label>
+                            <input type="url" id="supabase-url" placeholder="https://xxxx.supabase.co">
+                        </div>
+                        <div class="form-group form-full">
+                            <label for="supabase-key">Clé publique (anon)</label>
+                            <input type="text" id="supabase-key" placeholder="eyJhbGciOi...">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-secondary" id="btn-supabase-clear">Effacer</button>
+                        <button class="btn btn-primary" id="btn-supabase-save">Enregistrer la configuration</button>
+                    </div>
+                    <details class="mt-2">
+                        <summary class="text-muted" style="cursor:pointer; font-size:0.85rem">Afficher le script SQL à exécuter dans Supabase</summary>
+                        <pre id="supabase-schema-sql" style="background:var(--gray-100); padding:1rem; border-radius:var(--radius-sm); font-size:0.75rem; overflow-x:auto; max-height:300px; margin-top:0.5rem">Chargement...</pre>
+                        <button class="btn btn-sm btn-secondary" id="btn-copy-sql">Copier le script SQL</button>
+                    </details>
+                </div>
+
+                <div class="card" id="card-auth" style="display:none">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">2. Compte utilisateur</div>
+                            <div class="card-subtitle" id="auth-status">Connectez-vous pour synchroniser</div>
+                        </div>
+                    </div>
+                    <div id="auth-logged-in" style="display:none">
+                        <p class="mb-1">Connecté en tant que <strong id="auth-email"></strong></p>
+                        <div class="form-actions" style="border:none; padding-top:0; margin-top:0.5rem">
+                            <button class="btn btn-secondary" id="btn-migrate">Importer les données locales</button>
+                            <button class="btn btn-danger" id="btn-signout">Se déconnecter</button>
+                        </div>
+                    </div>
+                    <div id="auth-logged-out">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="auth-email-input">Email</label>
+                                <input type="email" id="auth-email-input" placeholder="vous@exemple.fr" autocomplete="email">
+                            </div>
+                            <div class="form-group">
+                                <label for="auth-password-input">Mot de passe</label>
+                                <input type="password" id="auth-password-input" placeholder="6 caractères minimum" autocomplete="current-password">
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button class="btn btn-secondary" id="btn-signup">Créer un compte</button>
+                            <button class="btn btn-primary" id="btn-signin">Se connecter</button>
+                        </div>
+                        <p class="text-muted mt-1" style="font-size:0.8rem">
+                            Chaque personne crée son propre compte avec son email. Les données du carnet sont partagées entre tous les comptes configurés sur ce projet Supabase.
+                        </p>
+                    </div>
+                </div>
             </section>
 
             <!-- Factures -->
