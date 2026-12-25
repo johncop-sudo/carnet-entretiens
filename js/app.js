@@ -620,6 +620,31 @@ async function addGenericEntretiens(vehicleId) {
     alert(count > 0 ? `${count} entretien(s) générique(s) ajouté(s).` : 'Tous les entretiens génériques sont déjà présents.');
 }
 
+async function applyScheduleToVehicle(vehicleId) {
+    const vehicle = vehicles.find(v => v.id === vehicleId);
+    if (!vehicle) return;
+    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.fuel);
+    if (!schedule) {
+        alert('Aucun barème constructeur disponible pour cette marque/modèle. Vous pouvez renseigner les limites manuellement via « Modifier le véhicule ».');
+        return;
+    }
+    if (!confirm('Recalculer les limites de tous les entretiens de ce véhicule selon le barème constructeur ?\n\nLes valeurs actuelles seront remplacées.')) return;
+    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId);
+    let updated = 0;
+    for (const e of vehicleEntretiens) {
+        const limits = computeScheduleLimits(schedule, e.type, vehicle.firstRegistration, vehicle.mileage);
+        if (!limits.nextDate && !limits.nextKm) continue;
+        e.nextDate = limits.nextDate || null;
+        e.nextKm = limits.nextKm || null;
+        await dbPut(DB_STORES.ENTRETIENS, e);
+        updated++;
+    }
+    await loadData();
+    renderAll();
+    refreshVehicleDetailIfOpen();
+    alert(`${updated} entretien(s) mis à jour selon le barème constructeur.`);
+}
+
 async function updateEntretienLimit(id, field, value) {
     const entretien = entretiens.find(e => e.id === id);
     if (!entretien) return;
@@ -1274,6 +1299,7 @@ function showVehicleDetail(vehicleId) {
             <h3>Entretiens planifiés</h3>
             ${entretiensHtml || '<p class="text-muted">Aucun entretien planifié.</p>'}
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn btn-sm btn-secondary mt-1" onclick="applyScheduleToVehicle(${vehicle.id})">Recalculer les limites (barème)</button>
                 <button class="btn btn-sm btn-secondary mt-1" onclick="addGenericEntretiens(${vehicle.id})">Ajouter les entretiens génériques</button>
                 <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenEntretien(null, ${vehicle.id})">+ Planifier un entretien</button>
             </div>
