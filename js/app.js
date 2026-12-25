@@ -148,6 +148,9 @@ function setupEventListeners() {
     });
     document.getElementById('btn-toggle-fillup').addEventListener('click', toggleFillupForm);
     document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
+    document.getElementById('vehicle-fuel').addEventListener('change', () => {
+        if (!document.getElementById('vehicle-id').value) renderVehicleLimitsSection(null);
+    });
 }
 
 function toggleFillupForm() {
@@ -245,6 +248,7 @@ function openVehicleModal(vehicleId = null) {
             document.getElementById('vehicle-mileage').value = vehicle.mileage || '';
         }
     }
+    renderVehicleLimitsSection(vehicleId);
     openModal('modal-vehicle');
 }
 
@@ -393,14 +397,15 @@ async function handleVehicleSubmit(e) {
     };
 
     try {
+        const isNew = !id;
         if (id) {
             vehicle.id = parseInt(id);
             await dbPut(DB_STORES.VEHICLES, vehicle);
         } else {
             const newId = await dbAdd(DB_STORES.VEHICLES, vehicle);
             vehicle.id = newId;
-            await createGenericEntretiens(vehicle);
         }
+        await saveVehicleLimits(vehicle.id, isNew);
         await loadData();
         renderAll();
         closeModalsAndRefreshDetail();
@@ -468,6 +473,82 @@ async function updateEntretienLimit(id, field, value) {
         refreshVehicleDetailIfOpen();
     } catch (err) {
         alert('Erreur : ' + err.message);
+    }
+}
+
+function renderVehicleLimitsSection(vehicleId) {
+    const section = document.getElementById('vehicle-limits-section');
+    const list = document.getElementById('vehicle-limits-list');
+    let items = [];
+
+    if (vehicleId) {
+        // Édition : tous les entretiens existants du véhicule avec leurs limites
+        items = entretiens
+            .filter(e => e.vehicleId === vehicleId)
+            .map(e => ({
+                type: e.type,
+                label: (ENTRETIEN_TYPES[e.type] || { label: e.type }).label,
+                nextDate: e.nextDate || '',
+                nextKm: e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''
+            }));
+    } else {
+        // Nouveau véhicule : entretiens génériques selon l'énergie choisie
+        const fuel = document.getElementById('vehicle-fuel').value;
+        items = genericTypesForFuel(fuel).map(type => ({
+            type,
+            label: ENTRETIEN_TYPES[type].label,
+            nextDate: '',
+            nextKm: ''
+        }));
+    }
+
+    if (!items.length) {
+        section.style.display = 'none';
+        return;
+    }
+    section.style.display = 'block';
+    list.innerHTML = items.map(item => `
+        <div class="vehicle-limit-row">
+            <span class="vehicle-limit-label">${escapeHTML(item.label)}</span>
+            <input type="date" title="Date limite" data-entretien-type="${item.type}" data-limit="nextDate" value="${item.nextDate}">
+            <input type="number" placeholder="Km limite" title="Kilométrage limite" data-entretien-type="${item.type}" data-limit="nextKm" value="${item.nextKm}">
+        </div>
+    `).join('');
+}
+
+async function saveVehicleLimits(vehicleId, isNew) {
+    const inputs = document.querySelectorAll('#vehicle-limits-list [data-entretien-type]');
+    const limitsByType = {};
+    inputs.forEach(input => {
+        const type = input.dataset.entretienType;
+        if (!limitsByType[type]) limitsByType[type] = {};
+        limitsByType[type][input.dataset.limit] = input.value;
+    });
+
+    for (const [type, limits] of Object.entries(limitsByType)) {
+        const nextDate = limits.nextDate || null;
+        const nextKm = limits.nextKm ? parseInt(limits.nextKm) : null;
+        if (isNew) {
+            await dbAdd(DB_STORES.ENTRETIENS, {
+                vehicleId,
+                type,
+                frequencyType: 'na',
+                intervalKm: null,
+                intervalMonths: null,
+                nextDate,
+                nextKm,
+                lastDate: null,
+                lastKm: null,
+                notes: ''
+            });
+        } else {
+            const existing = entretiens.find(e => e.vehicleId === vehicleId && e.type === type);
+            if (existing) {
+                existing.nextDate = nextDate;
+                existing.nextKm = nextKm;
+                await dbPut(DB_STORES.ENTRETIENS, existing);
+            }
+        }
     }
 }
 
@@ -931,6 +1012,52 @@ function showVehicleDetail(vehicleId) {
     const avgFuelPrice = totalLiters > 0 ? totalFuelCost / totalLiters : null;
     const lastFillup = [...vehicleFillups].sort((a, b) => Number(b.km) - Number(a.km))[0];
 
+    // Grouper les entretiens par catégorie pour un affichage plus lisible
+    const entretienGroups = {};
+    vehicleEntretiens.forEach(e => {
+        const t = ENTRETIEN_TYPES[e.type] || { category: 'other' };
+        const cat = t.category || 'other';
+        if (!entretienGroups[cat]) entretienGroups[cat] = [];
+        entretienGroups[cat].push(e);
+    });
+    const categoriesOrder = ['controls', 'periodic', 'wear', 'thermal', 'electric', 'other'];
+    const entretiensHtml = categoriesOrder
+        .filter(cat => entretienGroups[cat] && entretienGroups[cat].length)
+        .map(cat => {
+            const items = entretienGroups[cat].map(e => {
+                const status = computeEntretienStatus(e, vehicle);
+                const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
+                let itemClass = 'ok';
+                let statusText = 'OK';
+                if (status.status === 'na') { itemClass = 'na'; statusText = 'Sans échéance'; }
+                else if (status.status === 'danger') { itemClass = 'danger'; statusText = 'En retard'; }
+                else if (status.status === 'warning') { itemClass = 'warning'; statusText = 'Bientôt'; }
+                const lastInfo = [e.lastKm ? `${Number(e.lastKm).toLocaleString('fr-FR')} km` : '', e.lastDate ? formatDate(e.lastDate) : ''].filter(Boolean).join(' · ');
+                return `
+                    <div class="entretien-item ${itemClass}" title="${statusText}">
+                        <div class="entretien-info">
+                            <h4>${typeInfo.label}</h4>
+                            ${lastInfo ? `<p>Dernier : ${lastInfo}</p>` : ''}
+                        </div>
+                        <div class="entretien-limits">
+                            <input type="date" title="Date limite" value="${e.nextDate || ''}" onchange="updateEntretienLimit(${e.id}, 'nextDate', this.value)">
+                            <input type="number" placeholder="Km" title="Kilométrage limite" value="${e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''}" onchange="updateEntretienLimit(${e.id}, 'nextKm', this.value)">
+                        </div>
+                        <div class="entretien-actions">
+                            <button class="btn btn-sm btn-secondary" onclick="detailOpenEntretien(${e.id}, ${vehicle.id})">Modifier</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteEntretien(${e.id})">Supprimer</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            return `
+                <div class="entretien-group">
+                    <h4 class="entretien-group-title">${ENTRETIEN_CATEGORIES[cat] || cat}</h4>
+                    ${items}
+                </div>
+            `;
+        }).join('');
+
     const content = `
         <h2>${escapeHTML(vehicle.name)}</h2>
         <p class="text-muted mb-2">${escapeHTML(vehicle.brand)} ${escapeHTML(vehicle.model)} · ${escapeHTML(vehicle.plate)}</p>
@@ -954,37 +1081,7 @@ function showVehicleDetail(vehicleId) {
 
         <div class="detail-section">
             <h3>Entretiens planifiés</h3>
-            ${vehicleEntretiens.length ? vehicleEntretiens.map(e => {
-                const status = computeEntretienStatus(e, vehicle);
-                const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
-                const categoryLabel = typeInfo.category && ENTRETIEN_CATEGORIES[typeInfo.category] ? ENTRETIEN_CATEGORIES[typeInfo.category] : '';
-                let itemClass = 'ok';
-                let statusText = 'OK';
-                if (status.status === 'na') { itemClass = 'na'; statusText = 'N/A — paramètrez une échéance'; }
-                else if (status.status === 'danger') { itemClass = 'danger'; statusText = 'En retard'; }
-                else if (status.status === 'warning') { itemClass = 'warning'; statusText = 'Bientôt'; }
-                return `
-                    <div class="entretien-item ${itemClass}" title="${statusText}">
-                        <div class="entretien-info" style="flex:1; min-width:0;">
-                            <h4>${typeInfo.label}</h4>
-                            ${categoryLabel ? `<p class="text-muted">${categoryLabel}</p>` : ''}
-                            <p>${e.lastKm ? `Dernier: ${Number(e.lastKm).toLocaleString('fr-FR')} km` : ''} ${e.lastDate ? `· ${formatDate(e.lastDate)}` : ''}</p>
-                            <div class="entretien-limits">
-                                <label>Date limite
-                                    <input type="date" value="${e.nextDate || ''}" onchange="updateEntretienLimit(${e.id}, 'nextDate', this.value)">
-                                </label>
-                                <label>Km limite
-                                    <input type="number" placeholder="Ex: 120000" value="${e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''}" onchange="updateEntretienLimit(${e.id}, 'nextKm', this.value)">
-                                </label>
-                            </div>
-                        </div>
-                        <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-                            <button class="btn btn-sm btn-secondary" onclick="detailOpenEntretien(${e.id}, ${vehicle.id})">Modifier</button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteEntretien(${e.id})">Supprimer</button>
-                        </div>
-                    </div>
-                `;
-            }).join('') : '<p class="text-muted">Aucun entretien planifié.</p>'}
+            ${entretiensHtml || '<p class="text-muted">Aucun entretien planifié.</p>'}
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                 <button class="btn btn-sm btn-secondary mt-1" onclick="addGenericEntretiens(${vehicle.id})">Ajouter les entretiens génériques</button>
                 <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenEntretien(null, ${vehicle.id})">+ Planifier un entretien</button>
