@@ -149,18 +149,61 @@ function setupEventListeners() {
     });
     document.getElementById('btn-toggle-fillup').addEventListener('click', toggleFillupForm);
     document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
-    document.getElementById('vehicle-fuel').addEventListener('change', () => {
-        if (!document.getElementById('vehicle-id').value) renderVehicleLimitsSection(null);
-    });
+    // Autocomplétion marque/modèle
+    populateBrandDatalist();
+    populateModelDatalist();
+    document.getElementById('vehicle-brand').addEventListener('input', populateModelDatalist);
+
     // Re-pré-remplir les limites si les infos du véhicule changent,
     // sauf si l'utilisateur a déjà modifié les champs lui-même
-    ['vehicle-brand', 'vehicle-model', 'vehicle-mileage'].forEach(id => {
-        document.getElementById(id).addEventListener('change', () => {
-            if (!document.getElementById('vehicle-id').value && !limitsUserEdited) renderVehicleLimitsSection(null);
-        });
+    ['vehicle-fuel', 'vehicle-brand', 'vehicle-model', 'vehicle-mileage'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('change', maybeRefreshLimits);
+        el.addEventListener('input', maybeRefreshLimits);
     });
     document.getElementById('vehicle-limits-list').addEventListener('input', () => {
         limitsUserEdited = true;
+    });
+}
+
+function maybeRefreshLimits() {
+    if (!document.getElementById('vehicle-id').value && !limitsUserEdited) renderVehicleLimitsSection(null);
+}
+
+function populateBrandDatalist() {
+    document.getElementById('brands-list').innerHTML = VEHICLE_BRANDS
+        .map(b => `<option value="${escapeHTML(b)}">`).join('');
+}
+
+function populateModelDatalist() {
+    const brand = normalizeText(document.getElementById('vehicle-brand').value);
+    const models = VEHICLE_MODELS[brand] || [...new Set(Object.values(VEHICLE_MODELS).flat())];
+    document.getElementById('models-list').innerHTML = models
+        .map(m => `<option value="${escapeHTML(m)}">`).join('');
+}
+
+// Au moment de l'enregistrement d'un nouveau véhicule, complète les limites
+// laissées vides avec le barème constructeur (filet de sécurité).
+function applyScheduleToEmptyLimits() {
+    const brand = document.getElementById('vehicle-brand').value;
+    const model = document.getElementById('vehicle-model').value;
+    const fuel = document.getElementById('vehicle-fuel').value;
+    const mileage = parseInt(document.getElementById('vehicle-mileage').value);
+    const schedule = findMaintenanceSchedule(brand, model, fuel);
+    if (!schedule) return;
+    genericTypesForFuel(fuel).forEach(type => {
+        const interval = schedule[type];
+        if (!interval) return;
+        const dateInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextDate"]`);
+        const kmInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextKm"]`);
+        if (dateInput && !dateInput.value && interval.months) {
+            const d = new Date();
+            d.setMonth(d.getMonth() + interval.months);
+            dateInput.value = d.toISOString().split('T')[0];
+        }
+        if (kmInput && !kmInput.value && interval.km && mileage) {
+            kmInput.value = mileage + interval.km;
+        }
     });
 }
 
@@ -410,6 +453,7 @@ async function handleVehicleSubmit(e) {
 
     try {
         const isNew = !id;
+        if (isNew) applyScheduleToEmptyLimits();
         if (id) {
             vehicle.id = parseInt(id);
             await dbPut(DB_STORES.VEHICLES, vehicle);
