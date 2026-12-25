@@ -149,14 +149,14 @@ function setupEventListeners() {
     });
     document.getElementById('btn-toggle-fillup').addEventListener('click', toggleFillupForm);
     document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
-    // Autocomplétion marque/modèle
-    populateBrandDatalist();
-    populateModelDatalist();
-    document.getElementById('vehicle-brand').addEventListener('input', populateModelDatalist);
-
-    // Re-pré-remplir les limites si les infos du véhicule changent,
-    // sauf si l'utilisateur a déjà modifié les champs lui-même
-    ['vehicle-fuel', 'vehicle-brand', 'vehicle-model', 'vehicle-mileage'].forEach(id => {
+    // Listes déroulantes marque/modèle (natives, fiables sur mobile)
+    document.getElementById('vehicle-brand').addEventListener('change', () => {
+        populateModelSelect();
+        toggleOtherFields();
+        maybeRefreshLimits();
+    });
+    document.getElementById('vehicle-model').addEventListener('change', toggleOtherFields);
+    ['vehicle-fuel', 'vehicle-model', 'vehicle-mileage', 'vehicle-brand-other', 'vehicle-model-other'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('change', maybeRefreshLimits);
         el.addEventListener('input', maybeRefreshLimits);
@@ -170,23 +170,79 @@ function maybeRefreshLimits() {
     if (!document.getElementById('vehicle-id').value && !limitsUserEdited) renderVehicleLimitsSection(null);
 }
 
-function populateBrandDatalist() {
-    document.getElementById('brands-list').innerHTML = VEHICLE_BRANDS
-        .map(b => `<option value="${escapeHTML(b)}">`).join('');
+const OTHER_VALUE = '__other__';
+
+function populateBrandSelect(selected) {
+    const select = document.getElementById('vehicle-brand');
+    select.innerHTML = '<option value="">Sélectionner...</option>' +
+        VEHICLE_BRANDS.map(b => `<option value="${escapeHTML(b)}">${escapeHTML(b)}</option>`).join('') +
+        `<option value="${OTHER_VALUE}">Autre...</option>`;
+    setVehicleBrandValue(selected || '');
 }
 
-function populateModelDatalist() {
-    const brand = normalizeText(document.getElementById('vehicle-brand').value);
-    const models = VEHICLE_MODELS[brand] || [...new Set(Object.values(VEHICLE_MODELS).flat())];
-    document.getElementById('models-list').innerHTML = models
-        .map(m => `<option value="${escapeHTML(m)}">`).join('');
+function setVehicleBrandValue(value) {
+    const select = document.getElementById('vehicle-brand');
+    const otherInput = document.getElementById('vehicle-brand-other');
+    if (value && !VEHICLE_BRANDS.includes(value)) {
+        select.value = OTHER_VALUE;
+        otherInput.value = value;
+    } else {
+        select.value = value || '';
+        otherInput.value = '';
+    }
+    toggleOtherFields();
+}
+
+function getVehicleBrandValue() {
+    const select = document.getElementById('vehicle-brand');
+    return select.value === OTHER_VALUE ? document.getElementById('vehicle-brand-other').value : select.value;
+}
+
+function populateModelSelect(selected) {
+    const brand = getVehicleBrandValue();
+    const select = document.getElementById('vehicle-model');
+    const models = VEHICLE_MODELS[normalizeText(brand)] || [...new Set(Object.values(VEHICLE_MODELS).flat())];
+    select.innerHTML = '<option value="">Sélectionner...</option>' +
+        models.map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('') +
+        `<option value="${OTHER_VALUE}">Autre...</option>`;
+    setVehicleModelValue(selected || '');
+}
+
+function setVehicleModelValue(value) {
+    const select = document.getElementById('vehicle-model');
+    const otherInput = document.getElementById('vehicle-model-other');
+    const knownModels = [...new Set(Object.values(VEHICLE_MODELS).flat())];
+    if (value && !knownModels.includes(value)) {
+        select.value = OTHER_VALUE;
+        otherInput.value = value;
+    } else {
+        select.value = value || '';
+        otherInput.value = '';
+    }
+    toggleOtherFields();
+}
+
+function getVehicleModelValue() {
+    const select = document.getElementById('vehicle-model');
+    return select.value === OTHER_VALUE ? document.getElementById('vehicle-model-other').value : select.value;
+}
+
+function toggleOtherFields() {
+    const brandOther = document.getElementById('vehicle-brand-other');
+    const brandOtherVisible = document.getElementById('vehicle-brand').value === OTHER_VALUE;
+    brandOther.style.display = brandOtherVisible ? 'block' : 'none';
+    brandOther.required = brandOtherVisible;
+    const modelOther = document.getElementById('vehicle-model-other');
+    const modelOtherVisible = document.getElementById('vehicle-model').value === OTHER_VALUE;
+    modelOther.style.display = modelOtherVisible ? 'block' : 'none';
+    modelOther.required = modelOtherVisible;
 }
 
 // Au moment de l'enregistrement d'un nouveau véhicule, complète les limites
 // laissées vides avec le barème constructeur (filet de sécurité).
 function applyScheduleToEmptyLimits() {
-    const brand = document.getElementById('vehicle-brand').value;
-    const model = document.getElementById('vehicle-model').value;
+    const brand = getVehicleBrandValue();
+    const model = getVehicleModelValue();
     const fuel = document.getElementById('vehicle-fuel').value;
     const mileage = parseInt(document.getElementById('vehicle-mileage').value);
     const schedule = findMaintenanceSchedule(brand, model, fuel);
@@ -283,13 +339,14 @@ function openVehicleModal(vehicleId = null) {
     document.getElementById('vehicle-id').value = vehicleId || '';
     document.getElementById('modal-vehicle-title').textContent = vehicleId ? 'Modifier le véhicule' : 'Ajouter un véhicule';
 
+    populateBrandSelect();
+    populateModelSelect();
+
     if (vehicleId) {
         const vehicle = vehicles.find(v => v.id === vehicleId);
         if (vehicle) {
             document.getElementById('vehicle-name').value = vehicle.name || '';
             document.getElementById('vehicle-plate').value = vehicle.plate || '';
-            document.getElementById('vehicle-brand').value = vehicle.brand || '';
-            document.getElementById('vehicle-model').value = vehicle.model || '';
             document.getElementById('vehicle-serial').value = vehicle.serial || '';
             document.getElementById('vehicle-first-registration').value = vehicle.firstRegistration || '';
             document.getElementById('vehicle-engine').value = vehicle.engine || '';
@@ -300,6 +357,9 @@ function openVehicleModal(vehicleId = null) {
             document.getElementById('vehicle-dpf').value = vehicle.dpf || 'no';
             document.getElementById('vehicle-adblue').value = vehicle.adblue || 'no';
             document.getElementById('vehicle-mileage').value = vehicle.mileage || '';
+            setVehicleBrandValue(vehicle.brand || '');
+            populateModelSelect();
+            setVehicleModelValue(vehicle.model || '');
         }
     }
     limitsUserEdited = false;
@@ -437,8 +497,8 @@ async function handleVehicleSubmit(e) {
     const vehicle = {
         name: document.getElementById('vehicle-name').value,
         plate: document.getElementById('vehicle-plate').value.toUpperCase(),
-        brand: document.getElementById('vehicle-brand').value,
-        model: document.getElementById('vehicle-model').value,
+        brand: getVehicleBrandValue(),
+        model: getVehicleModelValue(),
         serial: document.getElementById('vehicle-serial').value,
         firstRegistration: document.getElementById('vehicle-first-registration').value,
         engine: document.getElementById('vehicle-engine').value,
@@ -551,8 +611,8 @@ function renderVehicleLimitsSection(vehicleId) {
         // Nouveau véhicule : entretiens génériques selon l'énergie choisie,
         // pré-remplis avec le barème constructeur si une correspondance existe
         const fuel = document.getElementById('vehicle-fuel').value;
-        const brand = document.getElementById('vehicle-brand').value;
-        const model = document.getElementById('vehicle-model').value;
+        const brand = getVehicleBrandValue();
+        const model = getVehicleModelValue();
         const mileage = parseInt(document.getElementById('vehicle-mileage').value);
         const schedule = findMaintenanceSchedule(brand, model, fuel);
         items = genericTypesForFuel(fuel).map(type => {

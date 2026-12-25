@@ -1,4 +1,4 @@
-const CACHE_NAME = 'carnet-entretiens-v10';
+const CACHE_NAME = 'carnet-entretiens-v11';
 const ASSETS = [
     './',
     './index.html',
@@ -30,9 +30,20 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+// Network-first pour les ressources de l'app : les mises à jour sont
+// récupérées immédiatement en ligne, le cache sert de fallback hors-ligne.
+// Les appels API (Supabase, autre origine) ne sont jamais interceptés.
 self.addEventListener('fetch', (event) => {
+    const url = new URL(event.request.url);
+    if (url.origin !== self.location.origin) return;
+
     event.respondWith(
-        caches.match(event.request)
-            .then(response => response || fetch(event.request))
+        fetch(event.request)
+            .then(response => {
+                const clone = response.clone();
+                caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+                return response;
+            })
+            .catch(() => caches.match(event.request))
     );
 });

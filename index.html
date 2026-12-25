@@ -202,13 +202,13 @@
                     </div>
                     <div class="form-group">
                         <label for="vehicle-brand">Marque *</label>
-                        <input type="text" id="vehicle-brand" list="brands-list" required placeholder="Ex: Renault" autocomplete="off">
-                        <datalist id="brands-list"></datalist>
+                        <select id="vehicle-brand" required></select>
+                        <input type="text" id="vehicle-brand-other" placeholder="Autre marque" style="display:none; margin-top:0.5rem;">
                     </div>
                     <div class="form-group">
                         <label for="vehicle-model">Modèle *</label>
-                        <input type="text" id="vehicle-model" list="models-list" required placeholder="Ex: Clio V" autocomplete="off">
-                        <datalist id="models-list"></datalist>
+                        <select id="vehicle-model" required></select>
+                        <input type="text" id="vehicle-model-other" placeholder="Autre modèle" style="display:none; margin-top:0.5rem;">
                     </div>
                     <div class="form-group">
                         <label for="vehicle-serial">Numéro de série (VIN)</label>
