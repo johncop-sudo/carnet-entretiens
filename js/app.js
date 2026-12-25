@@ -56,6 +56,7 @@ let fillups = [];
 let currentVehicleId = null;
 let fillupFormVisible = false;
 let returnToDetail = false;
+let limitsUserEdited = false;
 
 // ===== Initialization =====
 document.addEventListener('DOMContentLoaded', async () => {
@@ -150,6 +151,16 @@ function setupEventListeners() {
     document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
     document.getElementById('vehicle-fuel').addEventListener('change', () => {
         if (!document.getElementById('vehicle-id').value) renderVehicleLimitsSection(null);
+    });
+    // Re-pré-remplir les limites si les infos du véhicule changent,
+    // sauf si l'utilisateur a déjà modifié les champs lui-même
+    ['vehicle-brand', 'vehicle-model', 'vehicle-mileage'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+            if (!document.getElementById('vehicle-id').value && !limitsUserEdited) renderVehicleLimitsSection(null);
+        });
+    });
+    document.getElementById('vehicle-limits-list').addEventListener('input', () => {
+        limitsUserEdited = true;
     });
 }
 
@@ -248,6 +259,7 @@ function openVehicleModal(vehicleId = null) {
             document.getElementById('vehicle-mileage').value = vehicle.mileage || '';
         }
     }
+    limitsUserEdited = false;
     renderVehicleLimitsSection(vehicleId);
     openModal('modal-vehicle');
 }
@@ -492,14 +504,27 @@ function renderVehicleLimitsSection(vehicleId) {
                 nextKm: e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''
             }));
     } else {
-        // Nouveau véhicule : entretiens génériques selon l'énergie choisie
+        // Nouveau véhicule : entretiens génériques selon l'énergie choisie,
+        // pré-remplis avec le barème constructeur si une correspondance existe
         const fuel = document.getElementById('vehicle-fuel').value;
-        items = genericTypesForFuel(fuel).map(type => ({
-            type,
-            label: ENTRETIEN_TYPES[type].label,
-            nextDate: '',
-            nextKm: ''
-        }));
+        const brand = document.getElementById('vehicle-brand').value;
+        const model = document.getElementById('vehicle-model').value;
+        const mileage = parseInt(document.getElementById('vehicle-mileage').value);
+        const schedule = findMaintenanceSchedule(brand, model, fuel);
+        items = genericTypesForFuel(fuel).map(type => {
+            const interval = schedule ? schedule[type] : null;
+            let nextDate = '';
+            let nextKm = '';
+            if (interval) {
+                if (interval.km && mileage) nextKm = mileage + interval.km;
+                if (interval.months) {
+                    const d = new Date();
+                    d.setMonth(d.getMonth() + interval.months);
+                    nextDate = d.toISOString().split('T')[0];
+                }
+            }
+            return { type, label: ENTRETIEN_TYPES[type].label, nextDate, nextKm };
+        });
     }
 
     if (!items.length) {

@@ -1,9 +1,10 @@
-const CACHE_NAME = 'carnet-entretiens-v8';
+const CACHE_NAME = 'carnet-entretiens-v9';
 const ASSETS = [
     './',
     './index.html',
     './css/styles.css',
     './js/db.js',
+    './js/schedules.js',
     './js/app.js',
     './manifest.json',
     './icons/icon.svg',
