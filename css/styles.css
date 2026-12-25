@@ -765,6 +765,73 @@ body {
     font-family: inherit;
 }
 
+/* ===== Custom Dropdown (marque / modèle) ===== */
+.dd {
+    position: relative;
+}
+
+.dd-toggle {
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius-sm);
+    background: var(--white);
+    font-size: 0.9rem;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--gray-900);
+}
+
+.dd-toggle::after {
+    content: '▾';
+    color: var(--gray-500);
+    margin-left: 0.5rem;
+}
+
+.dd-toggle:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.dd-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--white);
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+    z-index: 1100;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.dd-item {
+    display: block;
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    border: none;
+    background: transparent;
+    text-align: left;
+    font-size: 0.9rem;
+    font-family: inherit;
+    cursor: pointer;
+    color: var(--gray-900);
+}
+
+.dd-item:hover,
+.dd-item:focus {
+    background: var(--primary-light);
+    outline: none;
+}
+
 /* ===== Sync Banner ===== */
 .sync-banner {
     margin-top: 0.75rem;

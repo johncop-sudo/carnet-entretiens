@@ -149,14 +149,34 @@ function setupEventListeners() {
     });
     document.getElementById('btn-toggle-fillup').addEventListener('click', toggleFillupForm);
     document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
-    // Listes déroulantes marque/modèle (natives, fiables sur mobile)
-    document.getElementById('vehicle-brand').addEventListener('change', () => {
-        populateModelSelect();
+    // Dropdowns personnalisés marque/modèle (HTML/JS, fonctionnels sur tout navigateur)
+    setupDropdown('vehicle-brand-toggle', 'vehicle-brand-menu', (value, label) => {
+        document.getElementById('vehicle-brand').value = value;
+        if (value === OTHER_VALUE) {
+            document.getElementById('vehicle-brand-other').value = '';
+            document.getElementById('vehicle-brand-toggle').textContent = 'Autre marque...';
+        } else {
+            document.getElementById('vehicle-brand-toggle').textContent = label;
+        }
+        toggleOtherFields();
+        populateModelDropdown();
+        maybeRefreshLimits();
+    });
+    setupDropdown('vehicle-model-toggle', 'vehicle-model-menu', (value, label) => {
+        document.getElementById('vehicle-model').value = value;
+        if (value === OTHER_VALUE) {
+            document.getElementById('vehicle-model-other').value = '';
+            document.getElementById('vehicle-model-toggle').textContent = 'Autre modèle...';
+        } else {
+            document.getElementById('vehicle-model-toggle').textContent = label;
+        }
         toggleOtherFields();
         maybeRefreshLimits();
     });
-    document.getElementById('vehicle-model').addEventListener('change', toggleOtherFields);
-    ['vehicle-fuel', 'vehicle-model', 'vehicle-mileage', 'vehicle-brand-other', 'vehicle-model-other'].forEach(id => {
+    document.addEventListener('click', () => {
+        document.querySelectorAll('.dd-menu').forEach(m => { m.style.display = 'none'; });
+    });
+    ['vehicle-fuel', 'vehicle-mileage', 'vehicle-brand-other', 'vehicle-model-other'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('change', maybeRefreshLimits);
         el.addEventListener('input', maybeRefreshLimits);
@@ -172,59 +192,87 @@ function maybeRefreshLimits() {
 
 const OTHER_VALUE = '__other__';
 
-function populateBrandSelect(selected) {
-    const select = document.getElementById('vehicle-brand');
-    select.innerHTML = '<option value="">Sélectionner...</option>' +
-        VEHICLE_BRANDS.map(b => `<option value="${escapeHTML(b)}">${escapeHTML(b)}</option>`).join('') +
-        `<option value="${OTHER_VALUE}">Autre...</option>`;
+function setupDropdown(toggleId, menuId, onSelect) {
+    const toggle = document.getElementById(toggleId);
+    const menu = document.getElementById(menuId);
+    toggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = menu.style.display === 'block';
+        document.querySelectorAll('.dd-menu').forEach(m => { m.style.display = 'none'; });
+        menu.style.display = isOpen ? 'none' : 'block';
+    });
+    menu.addEventListener('click', (e) => {
+        const item = e.target.closest('.dd-item');
+        if (!item) return;
+        e.stopPropagation();
+        menu.style.display = 'none';
+        onSelect(item.dataset.value, item.textContent);
+    });
+}
+
+function fillDropdownMenu(menuId, items) {
+    document.getElementById(menuId).innerHTML = items
+        .map(it => `<button type="button" class="dd-item" data-value="${escapeHTML(it.value)}">${escapeHTML(it.label)}</button>`)
+        .join('');
+}
+
+function populateBrandDropdown(selected) {
+    fillDropdownMenu('vehicle-brand-menu',
+        VEHICLE_BRANDS.map(b => ({ value: b, label: b }))
+        .concat([{ value: OTHER_VALUE, label: 'Autre...' }]));
     setVehicleBrandValue(selected || '');
 }
 
 function setVehicleBrandValue(value) {
-    const select = document.getElementById('vehicle-brand');
+    const hidden = document.getElementById('vehicle-brand');
     const otherInput = document.getElementById('vehicle-brand-other');
+    const toggle = document.getElementById('vehicle-brand-toggle');
     if (value && !VEHICLE_BRANDS.includes(value)) {
-        select.value = OTHER_VALUE;
+        hidden.value = OTHER_VALUE;
         otherInput.value = value;
+        toggle.textContent = value;
     } else {
-        select.value = value || '';
+        hidden.value = value || '';
         otherInput.value = '';
+        toggle.textContent = value || 'Sélectionner la marque...';
     }
     toggleOtherFields();
 }
 
 function getVehicleBrandValue() {
-    const select = document.getElementById('vehicle-brand');
-    return select.value === OTHER_VALUE ? document.getElementById('vehicle-brand-other').value : select.value;
+    const hidden = document.getElementById('vehicle-brand');
+    return hidden.value === OTHER_VALUE ? document.getElementById('vehicle-brand-other').value : hidden.value;
 }
 
-function populateModelSelect(selected) {
+function populateModelDropdown(selected) {
     const brand = getVehicleBrandValue();
-    const select = document.getElementById('vehicle-model');
     const models = VEHICLE_MODELS[normalizeText(brand)] || [...new Set(Object.values(VEHICLE_MODELS).flat())];
-    select.innerHTML = '<option value="">Sélectionner...</option>' +
-        models.map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('') +
-        `<option value="${OTHER_VALUE}">Autre...</option>`;
+    fillDropdownMenu('vehicle-model-menu',
+        models.map(m => ({ value: m, label: m }))
+        .concat([{ value: OTHER_VALUE, label: 'Autre...' }]));
     setVehicleModelValue(selected || '');
 }
 
 function setVehicleModelValue(value) {
-    const select = document.getElementById('vehicle-model');
+    const hidden = document.getElementById('vehicle-model');
     const otherInput = document.getElementById('vehicle-model-other');
+    const toggle = document.getElementById('vehicle-model-toggle');
     const knownModels = [...new Set(Object.values(VEHICLE_MODELS).flat())];
     if (value && !knownModels.includes(value)) {
-        select.value = OTHER_VALUE;
+        hidden.value = OTHER_VALUE;
         otherInput.value = value;
+        toggle.textContent = value;
     } else {
-        select.value = value || '';
+        hidden.value = value || '';
         otherInput.value = '';
+        toggle.textContent = value || 'Sélectionner le modèle...';
     }
     toggleOtherFields();
 }
 
 function getVehicleModelValue() {
-    const select = document.getElementById('vehicle-model');
-    return select.value === OTHER_VALUE ? document.getElementById('vehicle-model-other').value : select.value;
+    const hidden = document.getElementById('vehicle-model');
+    return hidden.value === OTHER_VALUE ? document.getElementById('vehicle-model-other').value : hidden.value;
 }
 
 function toggleOtherFields() {
@@ -339,8 +387,8 @@ function openVehicleModal(vehicleId = null) {
     document.getElementById('vehicle-id').value = vehicleId || '';
     document.getElementById('modal-vehicle-title').textContent = vehicleId ? 'Modifier le véhicule' : 'Ajouter un véhicule';
 
-    populateBrandSelect();
-    populateModelSelect();
+    populateBrandDropdown();
+    populateModelDropdown();
 
     if (vehicleId) {
         const vehicle = vehicles.find(v => v.id === vehicleId);
@@ -358,7 +406,7 @@ function openVehicleModal(vehicleId = null) {
             document.getElementById('vehicle-adblue').value = vehicle.adblue || 'no';
             document.getElementById('vehicle-mileage').value = vehicle.mileage || '';
             setVehicleBrandValue(vehicle.brand || '');
-            populateModelSelect();
+            populateModelDropdown();
             setVehicleModelValue(vehicle.model || '');
         }
     }
@@ -493,6 +541,10 @@ document.addEventListener('change', (e) => {
 // ===== Form Handlers =====
 async function handleVehicleSubmit(e) {
     e.preventDefault();
+    if (!getVehicleBrandValue().trim() || !getVehicleModelValue().trim()) {
+        alert('Veuillez renseigner la marque et le modèle du véhicule.');
+        return;
+    }
     const id = document.getElementById('vehicle-id').value;
     const vehicle = {
         name: document.getElementById('vehicle-name').value,

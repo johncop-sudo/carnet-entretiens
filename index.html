@@ -201,13 +201,21 @@
                         <input type="text" id="vehicle-plate" required placeholder="Ex: AB-123-CD">
                     </div>
                     <div class="form-group">
-                        <label for="vehicle-brand">Marque *</label>
-                        <select id="vehicle-brand" required></select>
+                        <label>Marque *</label>
+                        <div class="dd">
+                            <button type="button" class="dd-toggle" id="vehicle-brand-toggle">Sélectionner la marque...</button>
+                            <div class="dd-menu" id="vehicle-brand-menu"></div>
+                        </div>
+                        <input type="hidden" id="vehicle-brand">
                         <input type="text" id="vehicle-brand-other" placeholder="Autre marque" style="display:none; margin-top:0.5rem;">
                     </div>
                     <div class="form-group">
-                        <label for="vehicle-model">Modèle *</label>
-                        <select id="vehicle-model" required></select>
+                        <label>Modèle *</label>
+                        <div class="dd">
+                            <button type="button" class="dd-toggle" id="vehicle-model-toggle">Sélectionner le modèle...</button>
+                            <div class="dd-menu" id="vehicle-model-menu"></div>
+                        </div>
+                        <input type="hidden" id="vehicle-model">
                         <input type="text" id="vehicle-model-other" placeholder="Autre modèle" style="display:none; margin-top:0.5rem;">
                     </div>
                     <div class="form-group">
