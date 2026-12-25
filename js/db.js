@@ -157,7 +157,9 @@ const FIELD_MAPS = {
         intervalKm: 'interval_km',
         intervalMonths: 'interval_months',
         lastDate: 'last_date',
-        lastKm: 'last_km'
+        lastKm: 'last_km',
+        nextDate: 'next_date',
+        nextKm: 'next_km'
     },
     factures: { vehicleId: 'vehicle_id' },
     fillups: {

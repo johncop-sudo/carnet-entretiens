@@ -38,6 +38,10 @@ create table if not exists public.entretiens (
     created_at timestamptz default now()
 );
 
+-- Échéances directes paramétrables dans la fiche véhicule
+alter table public.entretiens add column if not exists next_date date;
+alter table public.entretiens add column if not exists next_km integer;
+
 -- Table des factures
 create table if not exists public.factures (
     id bigint generated always as identity primary key,

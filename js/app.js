@@ -1,19 +1,51 @@
-// ===== Types d'entretien =====
+// ===== Catalogue des entretiens génériques =====
+const ENTRETIEN_CATEGORIES = {
+    controls: 'Contrôles réguliers',
+    periodic: 'Entretien périodique',
+    wear: 'Pièces d\'usure et sécurité',
+    thermal: 'Spécificités thermiques / hybrides',
+    electric: 'Spécificités électriques / hybrides rechargeables',
+    other: 'Autres'
+};
+
 const ENTRETIEN_TYPES = {
-    vidange: { label: 'Vidange + filtre à huile', defaultKm: 15000, defaultMonths: 12 },
-    filtre_air: { label: 'Filtre à air', defaultKm: 30000, defaultMonths: 24 },
-    filtre_habitacle: { label: 'Filtre habitacle', defaultKm: 15000, defaultMonths: 12 },
-    filtre_carburant: { label: 'Filtre carburant', defaultKm: 60000, defaultMonths: 24 },
-    liquide_frein: { label: 'Liquide de frein', defaultKm: 60000, defaultMonths: 24 },
-    liquide_refroidissement: { label: 'Liquide de refroidissement', defaultKm: 100000, defaultMonths: 60 },
-    adblue: { label: 'AdBlue', defaultKm: 20000, defaultMonths: 12 },
-    amortisseurs: { label: 'Amortisseurs', defaultKm: 80000, defaultMonths: 60 },
-    boite_auto: { label: 'Boîte automatique', defaultKm: 60000, defaultMonths: 60 },
-    vanne_egr: { label: 'Vanne EGR', defaultKm: 100000, defaultMonths: 60 },
-    bougies: { label: 'Bougies', defaultKm: 30000, defaultMonths: 24 },
-    boite_embrayage: { label: 'Boîte et embrayage', defaultKm: 150000, defaultMonths: 120 },
-    courroie: { label: 'Courroie de distribution', defaultKm: 120000, defaultMonths: 60 },
-    autre: { label: 'Autre', defaultKm: null, defaultMonths: null }
+    // Contrôles réguliers (toutes énergies)
+    pneus_pression: { label: 'Pression et état des pneus', category: 'controls', energies: 'all', generic: true },
+    niveaux_liquides: { label: 'Niveaux de liquides (lave-glace, refroidissement, frein)', category: 'controls', energies: 'all', generic: true },
+    eclairage: { label: 'Éclairage et signalisation', category: 'controls', energies: 'all', generic: true },
+    essuie_glaces_controle: { label: 'Contrôle des essuie-glaces', category: 'controls', energies: 'all', generic: true },
+    // Entretien périodique (toutes énergies)
+    filtre_habitacle: { label: 'Filtre d\'habitacle', category: 'periodic', energies: 'all', generic: true },
+    climatisation: { label: 'Climatisation / pompe à chaleur', category: 'periodic', energies: 'all', generic: true },
+    liquide_frein: { label: 'Liquide de frein (purge et remplacement)', category: 'periodic', energies: 'all', generic: true },
+    liquide_refroidissement: { label: 'Liquide de refroidissement', category: 'periodic', energies: 'all', generic: true },
+    batterie_12v: { label: 'Batterie 12 V', category: 'periodic', energies: 'all', generic: true },
+    diagnostic_electronique: { label: 'Diagnostic électronique', category: 'periodic', energies: 'all', generic: true },
+    // Pièces d'usure et organes de sécurité (toutes énergies)
+    pneumatiques: { label: 'Pneumatiques (remplacement, géométrie)', category: 'wear', energies: 'all', generic: true },
+    freinage: { label: 'Freinage (plaquettes et disques)', category: 'wear', energies: 'all', generic: true },
+    suspensions: { label: 'Suspensions et direction', category: 'wear', energies: 'all', generic: true },
+    balais_essuie_glaces: { label: 'Balais d\'essuie-glaces', category: 'wear', energies: 'all', generic: true },
+    carrosserie: { label: 'Carrosserie, joints et châssis', category: 'wear', energies: 'all', generic: true },
+    // Spécificités thermiques et hybrides
+    vidange: { label: 'Vidange + filtre à huile', category: 'thermal', energies: 'thermal', generic: true },
+    filtre_air: { label: 'Filtre à air', category: 'thermal', energies: 'thermal', generic: true },
+    filtre_carburant: { label: 'Filtre carburant', category: 'thermal', energies: 'thermal', generic: true },
+    bougies: { label: 'Bougies / préchauffage', category: 'thermal', energies: 'thermal', generic: true },
+    distribution: { label: 'Distribution (courroie ou chaîne)', category: 'thermal', energies: 'thermal', generic: true },
+    echappement_fap: { label: 'Échappement, catalyseur, FAP et AdBlue', category: 'thermal', energies: 'thermal', generic: true },
+    boite_embrayage: { label: 'Boîte de vitesses / embrayage', category: 'thermal', energies: 'thermal', generic: true },
+    // Spécificités électriques et hybrides rechargeables
+    cables_recharge: { label: 'Câbles de recharge et prise', category: 'electric', energies: 'electric', generic: true },
+    soh_batterie: { label: 'SOH batterie haute tension et refroidissement', category: 'electric', energies: 'electric', generic: true },
+    reducteur: { label: 'Réducteur (vidange éventuelle)', category: 'electric', energies: 'electric', generic: true },
+    // Types supplémentaires (entretiens personnalisés, non créés automatiquement)
+    adblue: { label: 'AdBlue', category: 'thermal', energies: 'thermal' },
+    amortisseurs: { label: 'Amortisseurs', category: 'wear', energies: 'all' },
+    boite_auto: { label: 'Boîte automatique', category: 'thermal', energies: 'thermal' },
+    vanne_egr: { label: 'Vanne EGR', category: 'thermal', energies: 'thermal' },
+    courroie: { label: 'Courroie de distribution', category: 'thermal', energies: 'thermal' },
+    autre: { label: 'Autre', category: 'other', energies: 'all' }
 };
 
 // ===== État global =====
@@ -224,6 +256,7 @@ function openEntretienModal(entretienId = null, preselectedVehicleId = null) {
 
     // Populate vehicle select
     populateVehicleSelect('entretien-vehicle', preselectedVehicleId);
+    populateEntretienTypeSelect();
 
     if (entretienId) {
         const entretien = entretiens.find(e => e.id === entretienId);
@@ -329,23 +362,6 @@ function toggleEntretienFields() {
 
     kmGroup.style.display = (freqType === 'km' || freqType === 'both') ? 'flex' : 'none';
     monthsGroup.style.display = (freqType === 'time' || freqType === 'both') ? 'flex' : 'none';
-
-    // Auto-fill defaults based on type
-    const typeKey = document.getElementById('entretien-type').value;
-    if (typeKey && ENTRETIEN_TYPES[typeKey] && !document.getElementById('entretien-id').value) {
-        if (freqType === 'km' || freqType === 'both') {
-            const defaultKm = ENTRETIEN_TYPES[typeKey].defaultKm;
-            if (defaultKm && !document.getElementById('entretien-interval-km').value) {
-                document.getElementById('entretien-interval-km').value = defaultKm;
-            }
-        }
-        if (freqType === 'time' || freqType === 'both') {
-            const defaultMonths = ENTRETIEN_TYPES[typeKey].defaultMonths;
-            if (defaultMonths && !document.getElementById('entretien-interval-months').value) {
-                document.getElementById('entretien-interval-months').value = defaultMonths;
-            }
-        }
-    }
 }
 
 // Auto-fill defaults when type changes
@@ -381,7 +397,9 @@ async function handleVehicleSubmit(e) {
             vehicle.id = parseInt(id);
             await dbPut(DB_STORES.VEHICLES, vehicle);
         } else {
-            await dbAdd(DB_STORES.VEHICLES, vehicle);
+            const newId = await dbAdd(DB_STORES.VEHICLES, vehicle);
+            vehicle.id = newId;
+            await createGenericEntretiens(vehicle);
         }
         await loadData();
         renderAll();
@@ -389,6 +407,91 @@ async function handleVehicleSubmit(e) {
     } catch (err) {
         alert('Erreur : ' + err.message);
     }
+}
+
+function genericTypesForFuel(fuel) {
+    const isThermal = ['essence', 'diesel', 'gpl', 'hybride'].includes(fuel);
+    const isElectric = ['electrique', 'hybride'].includes(fuel);
+    return Object.entries(ENTRETIEN_TYPES)
+        .filter(([, t]) => {
+            if (!t.generic) return false;
+            if (t.energies === 'all') return true;
+            if (t.energies === 'thermal') return isThermal;
+            if (t.energies === 'electric') return isElectric;
+            return false;
+        })
+        .map(([key]) => key);
+}
+
+async function createGenericEntretiens(vehicle) {
+    const existing = entretiens.filter(e => e.vehicleId === vehicle.id).map(e => e.type);
+    const typesToCreate = genericTypesForFuel(vehicle.fuel).filter(t => !existing.includes(t));
+    for (const type of typesToCreate) {
+        await dbAdd(DB_STORES.ENTRETIENS, {
+            vehicleId: vehicle.id,
+            type,
+            frequencyType: 'na',
+            intervalKm: null,
+            intervalMonths: null,
+            nextDate: null,
+            nextKm: null,
+            lastDate: null,
+            lastKm: null,
+            notes: ''
+        });
+    }
+    return typesToCreate.length;
+}
+
+async function addGenericEntretiens(vehicleId) {
+    const vehicle = vehicles.find(v => v.id === vehicleId);
+    if (!vehicle) return;
+    const count = await createGenericEntretiens(vehicle);
+    await loadData();
+    renderAll();
+    refreshVehicleDetailIfOpen();
+    alert(count > 0 ? `${count} entretien(s) générique(s) ajouté(s).` : 'Tous les entretiens génériques sont déjà présents.');
+}
+
+async function updateEntretienLimit(id, field, value) {
+    const entretien = entretiens.find(e => e.id === id);
+    if (!entretien) return;
+    if (field === 'nextKm') {
+        entretien.nextKm = value ? parseInt(value) : null;
+    } else {
+        entretien.nextDate = value || null;
+    }
+    try {
+        await dbPut(DB_STORES.ENTRETIENS, entretien);
+        await loadData();
+        renderAll();
+        refreshVehicleDetailIfOpen();
+    } catch (err) {
+        alert('Erreur : ' + err.message);
+    }
+}
+
+function populateEntretienTypeSelect(selected) {
+    const select = document.getElementById('entretien-type');
+    select.innerHTML = '';
+    const groups = {};
+    Object.entries(ENTRETIEN_TYPES).forEach(([key, t]) => {
+        const cat = t.category || 'other';
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push({ key, label: t.label });
+    });
+    Object.entries(groups).forEach(([cat, items]) => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = ENTRETIEN_CATEGORIES[cat] || 'Autres';
+        items.forEach(({ key, label }) => {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = label;
+            if (selected === key) opt.selected = true;
+            optgroup.appendChild(opt);
+        });
+        select.appendChild(optgroup);
+    });
 }
 
 async function handleEntretienSubmit(e) {
@@ -522,17 +625,21 @@ function vehicleCardHTML(vehicle) {
 
     return `
         <div class="${cardClass}" onclick="showVehicleDetail(${vehicle.id})">
-            <div class="card-header">
-                <div>
+            <div class="vehicle-card-main">
+                <div style="min-width:0;">
                     <div class="vehicle-name">${escapeHTML(vehicle.name)}</div>
                     <div class="vehicle-info">${escapeHTML(vehicle.brand)} ${escapeHTML(vehicle.model)} · ${escapeHTML(vehicle.plate)}</div>
+                    <div class="vehicle-info">
+                        ${vehicle.engine ? `Motorisation: ${escapeHTML(vehicle.engine)}<br>` : ''}
+                        Kilométrage: ${Number(vehicle.mileage).toLocaleString('fr-FR')} km
+                    </div>
+                    ${badge}
+                </div>
+                <div class="vehicle-quick-actions">
+                    <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openFillupModal(${vehicle.id})">Plein</button>
+                    <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openFactureModal(null, ${vehicle.id})">Facture</button>
                 </div>
             </div>
-            <div class="vehicle-info">
-                ${vehicle.engine ? `Motorisation: ${escapeHTML(vehicle.engine)}<br>` : ''}
-                Kilométrage: ${Number(vehicle.mileage).toLocaleString('fr-FR')} km
-            </div>
-            ${badge}
         </div>
     `;
 }
@@ -850,16 +957,26 @@ function showVehicleDetail(vehicleId) {
             ${vehicleEntretiens.length ? vehicleEntretiens.map(e => {
                 const status = computeEntretienStatus(e, vehicle);
                 const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
+                const categoryLabel = typeInfo.category && ENTRETIEN_CATEGORIES[typeInfo.category] ? ENTRETIEN_CATEGORIES[typeInfo.category] : '';
                 let itemClass = 'ok';
                 let statusText = 'OK';
-                if (status.status === 'na') { itemClass = 'na'; statusText = 'N/A'; }
+                if (status.status === 'na') { itemClass = 'na'; statusText = 'N/A — paramètrez une échéance'; }
                 else if (status.status === 'danger') { itemClass = 'danger'; statusText = 'En retard'; }
                 else if (status.status === 'warning') { itemClass = 'warning'; statusText = 'Bientôt'; }
                 return `
                     <div class="entretien-item ${itemClass}" title="${statusText}">
-                        <div class="entretien-info">
+                        <div class="entretien-info" style="flex:1; min-width:0;">
                             <h4>${typeInfo.label}</h4>
-                            <p>${e.lastKm ? `${Number(e.lastKm).toLocaleString('fr-FR')} km` : ''} ${e.lastDate ? `· ${formatDate(e.lastDate)}` : ''}</p>
+                            ${categoryLabel ? `<p class="text-muted">${categoryLabel}</p>` : ''}
+                            <p>${e.lastKm ? `Dernier: ${Number(e.lastKm).toLocaleString('fr-FR')} km` : ''} ${e.lastDate ? `· ${formatDate(e.lastDate)}` : ''}</p>
+                            <div class="entretien-limits">
+                                <label>Date limite
+                                    <input type="date" value="${e.nextDate || ''}" onchange="updateEntretienLimit(${e.id}, 'nextDate', this.value)">
+                                </label>
+                                <label>Km limite
+                                    <input type="number" placeholder="Ex: 120000" value="${e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''}" onchange="updateEntretienLimit(${e.id}, 'nextKm', this.value)">
+                                </label>
+                            </div>
                         </div>
                         <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
                             <button class="btn btn-sm btn-secondary" onclick="detailOpenEntretien(${e.id}, ${vehicle.id})">Modifier</button>
@@ -868,7 +985,10 @@ function showVehicleDetail(vehicleId) {
                     </div>
                 `;
             }).join('') : '<p class="text-muted">Aucun entretien planifié.</p>'}
-            <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenEntretien(null, ${vehicle.id})">+ Planifier un entretien</button>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn btn-sm btn-secondary mt-1" onclick="addGenericEntretiens(${vehicle.id})">Ajouter les entretiens génériques</button>
+                <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenEntretien(null, ${vehicle.id})">+ Planifier un entretien</button>
+            </div>
         </div>
 
         <div class="detail-section">
@@ -925,6 +1045,31 @@ function fuelLabel(fuel) {
 
 // ===== Alerts Computation =====
 function computeEntretienStatus(entretien, vehicle) {
+    // Échéances directes paramétrées dans la fiche (prioritaires sur les intervalles)
+    const hasDirectKm = entretien.nextKm !== null && entretien.nextKm !== undefined;
+    const hasDirectDate = !!entretien.nextDate;
+    if (hasDirectKm || hasDirectDate) {
+        const today = new Date();
+        const threeMonthsFromNow = new Date(today);
+        threeMonthsFromNow.setMonth(today.getMonth() + 3);
+        const nextKm = hasDirectKm ? Number(entretien.nextKm) : null;
+        const nextDate = hasDirectDate ? new Date(entretien.nextDate) : null;
+        let isOverdue = false;
+        let isSoon = false;
+        if (nextKm !== null && vehicle.mileage !== null && vehicle.mileage !== undefined) {
+            if (Number(vehicle.mileage) >= nextKm) isOverdue = true;
+            else if (nextKm - Number(vehicle.mileage) <= 1000) isSoon = true;
+        }
+        if (nextDate) {
+            if (today >= nextDate) isOverdue = true;
+            else if (nextDate <= threeMonthsFromNow) isSoon = true;
+        }
+        let status = 'ok';
+        if (isOverdue) status = 'danger';
+        else if (isSoon) status = 'warning';
+        return { status, nextKm, nextDate };
+    }
+
     if (entretien.frequencyType === 'na') {
         return { status: 'na' };
     }
