@@ -184,6 +184,7 @@ function setupEventListeners() {
     document.getElementById('vehicle-limits-list').addEventListener('input', () => {
         limitsUserEdited = true;
     });
+    document.getElementById('btn-recalc-limits').addEventListener('click', recalcLimitsFormInputs);
 }
 
 function maybeRefreshLimits() {
@@ -618,6 +619,25 @@ async function addGenericEntretiens(vehicleId) {
     renderAll();
     refreshVehicleDetailIfOpen();
     alert(count > 0 ? `${count} entretien(s) générique(s) ajouté(s).` : 'Tous les entretiens génériques sont déjà présents.');
+}
+
+function recalcLimitsFormInputs() {
+    const vehicleId = document.getElementById('vehicle-id').value;
+    if (!vehicleId) return;
+    const vehicle = vehicles.find(v => v.id === parseInt(vehicleId));
+    if (!vehicle) return;
+    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.fuel);
+    if (!schedule) {
+        alert('Aucun barème constructeur disponible pour cette marque/modèle.');
+        return;
+    }
+    document.querySelectorAll('#vehicle-limits-list [data-entretien-type]').forEach(input => {
+        const limits = computeScheduleLimits(schedule, input.dataset.entretienType, vehicle.firstRegistration, vehicle.mileage);
+        if (input.dataset.limit === 'nextDate' && limits.nextDate) input.value = limits.nextDate;
+        if (input.dataset.limit === 'nextKm' && limits.nextKm) input.value = limits.nextKm;
+    });
+    limitsUserEdited = true;
+    alert('Limites recalculées selon le barème constructeur. Vérifiez puis enregistrez le véhicule pour appliquer.');
 }
 
 async function applyScheduleToVehicle(vehicleId) {
