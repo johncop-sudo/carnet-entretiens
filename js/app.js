@@ -1193,51 +1193,33 @@ function showVehicleDetail(vehicleId) {
     const avgFuelPrice = totalLiters > 0 ? totalFuelCost / totalLiters : null;
     const lastFillup = [...vehicleFillups].sort((a, b) => Number(b.km) - Number(a.km))[0];
 
-    // Grouper les entretiens par catégorie pour un affichage plus lisible
-    const entretienGroups = {};
-    vehicleEntretiens.forEach(e => {
-        const t = ENTRETIEN_TYPES[e.type] || { category: 'other' };
-        const cat = t.category || 'other';
-        if (!entretienGroups[cat]) entretienGroups[cat] = [];
-        entretienGroups[cat].push(e);
-    });
+    // Liste des entretiens au format des informations générales (label / valeur),
+    // triés par catégorie. Gestion des entretiens se fait via le formulaire véhicule.
     const categoriesOrder = ['controls', 'periodic', 'wear', 'thermal', 'electric', 'other'];
-    const entretiensHtml = categoriesOrder
-        .filter(cat => entretienGroups[cat] && entretienGroups[cat].length)
-        .map(cat => {
-            const items = entretienGroups[cat].map(e => {
-                const status = computeEntretienStatus(e, vehicle);
-                const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
-                let itemClass = 'ok';
-                let statusText = 'OK';
-                if (status.status === 'na') { itemClass = 'na'; statusText = 'Sans échéance'; }
-                else if (status.status === 'danger') { itemClass = 'danger'; statusText = 'En retard'; }
-                else if (status.status === 'warning') { itemClass = 'warning'; statusText = 'Bientôt'; }
-                const lastInfo = [e.lastKm ? `${Number(e.lastKm).toLocaleString('fr-FR')} km` : '', e.lastDate ? formatDate(e.lastDate) : ''].filter(Boolean).join(' · ');
-                return `
-                    <div class="entretien-item ${itemClass}" title="${statusText}">
-                        <div class="entretien-info">
-                            <h4>${typeInfo.label}</h4>
-                            ${lastInfo ? `<p>Dernier : ${lastInfo}</p>` : ''}
-                        </div>
-                        <div class="entretien-limits">
-                            <input type="date" title="Date limite" value="${e.nextDate || ''}" onchange="updateEntretienLimit(${e.id}, 'nextDate', this.value)">
-                            <input type="number" placeholder="Km" title="Kilométrage limite" value="${e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''}" onchange="updateEntretienLimit(${e.id}, 'nextKm', this.value)">
-                        </div>
-                        <div class="entretien-actions">
-                            <button class="btn btn-sm btn-secondary" onclick="detailOpenEntretien(${e.id}, ${vehicle.id})">Modifier</button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteEntretien(${e.id})">Supprimer</button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-            return `
-                <div class="entretien-group">
-                    <h4 class="entretien-group-title">${ENTRETIEN_CATEGORIES[cat] || cat}</h4>
-                    ${items}
-                </div>
-            `;
-        }).join('');
+    const sortedEntretiens = [...vehicleEntretiens].sort((a, b) => {
+        const ca = categoriesOrder.indexOf((ENTRETIEN_TYPES[a.type] || {}).category || 'other');
+        const cb = categoriesOrder.indexOf((ENTRETIEN_TYPES[b.type] || {}).category || 'other');
+        if (ca !== cb) return ca - cb;
+        return ((ENTRETIEN_TYPES[a.type] || {}).label || a.type).localeCompare((ENTRETIEN_TYPES[b.type] || {}).label || b.type);
+    });
+    const entretiensHtml = sortedEntretiens.map(e => {
+        const status = computeEntretienStatus(e, vehicle);
+        const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
+        let colorClass = 'text-success';
+        if (status.status === 'na') colorClass = 'text-muted';
+        else if (status.status === 'danger') colorClass = 'text-danger';
+        else if (status.status === 'warning') colorClass = 'text-warning';
+        const parts = [];
+        if (e.nextDate) parts.push(formatDate(e.nextDate));
+        if (e.nextKm !== null && e.nextKm !== undefined) parts.push(`${Number(e.nextKm).toLocaleString('fr-FR')} km`);
+        const valueText = parts.length ? parts.join(' · ') : 'Non défini';
+        return `
+            <div class="detail-row">
+                <span class="detail-label">${typeInfo.label}</span>
+                <span class="detail-value ${colorClass}">${valueText}</span>
+            </div>
+        `;
+    }).join('');
 
     const content = `
         <h2>${escapeHTML(vehicle.name)}</h2>
