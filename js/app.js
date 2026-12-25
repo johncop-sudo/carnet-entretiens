@@ -176,7 +176,7 @@ function setupEventListeners() {
     document.addEventListener('click', () => {
         document.querySelectorAll('.dd-menu').forEach(m => { m.style.display = 'none'; });
     });
-    ['vehicle-fuel', 'vehicle-mileage', 'vehicle-brand-other', 'vehicle-model-other'].forEach(id => {
+    ['vehicle-fuel', 'vehicle-mileage', 'vehicle-first-registration', 'vehicle-brand-other', 'vehicle-model-other'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('change', maybeRefreshLimits);
         el.addEventListener('input', maybeRefreshLimits);
@@ -293,21 +293,15 @@ function applyScheduleToEmptyLimits() {
     const model = getVehicleModelValue();
     const fuel = document.getElementById('vehicle-fuel').value;
     const mileage = parseInt(document.getElementById('vehicle-mileage').value);
+    const firstRegistration = document.getElementById('vehicle-first-registration').value;
     const schedule = findMaintenanceSchedule(brand, model, fuel);
     if (!schedule) return;
     genericTypesForFuel(fuel).forEach(type => {
-        const interval = schedule[type];
-        if (!interval) return;
+        const limits = computeScheduleLimits(schedule, type, firstRegistration, mileage);
         const dateInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextDate"]`);
         const kmInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextKm"]`);
-        if (dateInput && !dateInput.value && interval.months) {
-            const d = new Date();
-            d.setMonth(d.getMonth() + interval.months);
-            dateInput.value = d.toISOString().split('T')[0];
-        }
-        if (kmInput && !kmInput.value && interval.km && mileage) {
-            kmInput.value = mileage + interval.km;
-        }
+        if (dateInput && !dateInput.value && limits.nextDate) dateInput.value = limits.nextDate;
+        if (kmInput && !kmInput.value && limits.nextKm) kmInput.value = limits.nextKm;
     });
 }
 
@@ -644,6 +638,48 @@ async function updateEntretienLimit(id, field, value) {
     }
 }
 
+// Prochaine échéance en km : premier multiple de l'intervalle strictement
+// au-dessus du kilométrage actuel (ex. intervalle 20000, 45000 km -> 60000).
+function computeNextKm(mileage, intervalKm) {
+    if (!intervalKm || intervalKm <= 0) return null;
+    if (!mileage || mileage <= 0) return intervalKm;
+    return (Math.floor(mileage / intervalKm) + 1) * intervalKm;
+}
+
+// Prochaine échéance en date : premier anniversaire de la mise en circulation
+// + intervalle de mois qui est dans le futur. Sans date de mise en circulation,
+// on part d'aujourd'hui + intervalle.
+function computeNextDate(firstRegistration, intervalMonths) {
+    if (!intervalMonths || intervalMonths <= 0) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (!firstRegistration) {
+        const d = new Date(today);
+        d.setMonth(d.getMonth() + intervalMonths);
+        return d;
+    }
+    const next = new Date(firstRegistration);
+    let guard = 0;
+    while (next <= today && guard < 1200) {
+        next.setMonth(next.getMonth() + intervalMonths);
+        guard++;
+    }
+    return next;
+}
+
+// Calcule les limites pré-remplies pour un type d'entretien à partir du barème,
+// en tenant compte de la mise en circulation et du kilométrage actuel.
+function computeScheduleLimits(schedule, type, firstRegistration, mileage) {
+    const interval = schedule ? schedule[type] : null;
+    if (!interval) return { nextDate: '', nextKm: '' };
+    const nextKm = computeNextKm(mileage, interval.km);
+    const nextDate = computeNextDate(firstRegistration, interval.months);
+    return {
+        nextDate: nextDate ? nextDate.toISOString().split('T')[0] : '',
+        nextKm: nextKm || ''
+    };
+}
+
 function renderVehicleLimitsSection(vehicleId) {
     const section = document.getElementById('vehicle-limits-section');
     const list = document.getElementById('vehicle-limits-list');
@@ -661,25 +697,17 @@ function renderVehicleLimitsSection(vehicleId) {
             }));
     } else {
         // Nouveau véhicule : entretiens génériques selon l'énergie choisie,
-        // pré-remplis avec le barème constructeur si une correspondance existe
+        // pré-remplis avec le barème constructeur en tenant compte de la
+        // date de première mise en circulation et du kilométrage actuel
         const fuel = document.getElementById('vehicle-fuel').value;
         const brand = getVehicleBrandValue();
         const model = getVehicleModelValue();
         const mileage = parseInt(document.getElementById('vehicle-mileage').value);
+        const firstRegistration = document.getElementById('vehicle-first-registration').value;
         const schedule = findMaintenanceSchedule(brand, model, fuel);
         items = genericTypesForFuel(fuel).map(type => {
-            const interval = schedule ? schedule[type] : null;
-            let nextDate = '';
-            let nextKm = '';
-            if (interval) {
-                if (interval.km && mileage) nextKm = mileage + interval.km;
-                if (interval.months) {
-                    const d = new Date();
-                    d.setMonth(d.getMonth() + interval.months);
-                    nextDate = d.toISOString().split('T')[0];
-                }
-            }
-            return { type, label: ENTRETIEN_TYPES[type].label, nextDate, nextKm };
+            const limits = computeScheduleLimits(schedule, type, firstRegistration, mileage);
+            return { type, label: ENTRETIEN_TYPES[type].label, nextDate: limits.nextDate, nextKm: limits.nextKm };
         });
     }
 
@@ -1212,11 +1240,11 @@ function showVehicleDetail(vehicleId) {
         const parts = [];
         if (e.nextDate) parts.push(formatDate(e.nextDate));
         if (e.nextKm !== null && e.nextKm !== undefined) parts.push(`${Number(e.nextKm).toLocaleString('fr-FR')} km`);
-        const valueText = parts.length ? parts.join(' · ') : 'Non défini';
+        const valueHtml = parts.length ? parts.join('<br>') : 'Non défini';
         return `
             <div class="detail-row">
                 <span class="detail-label">${typeInfo.label}</span>
-                <span class="detail-value ${colorClass}">${valueText}</span>
+                <span class="detail-value ${colorClass}">${valueHtml}</span>
             </div>
         `;
     }).join('');
