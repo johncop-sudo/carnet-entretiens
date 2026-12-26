@@ -14,16 +14,17 @@ const ENTRETIEN_TYPES = {
     filtre_habitacle: { label: 'Filtre habitacle', category: 'periodic', generic: true, energies: 'all' },
     filtre_carburant: { label: 'Filtre carburant', category: 'periodic', generic: true, energies: 'thermal' },
     distribution: { label: 'Courroie', category: 'periodic', generic: true, energies: 'thermal' },
-    liquide_frein: { label: 'Liquide de frein', category: 'periodic', generic: true, energies: 'all' },
     liquide_refroidissement: { label: 'Liquide de refroidissement', category: 'periodic', generic: true, energies: 'thermal' },
     amortisseurs: { label: 'Amortisseurs', category: 'wear', generic: true, energies: 'all' },
     embrayage: { label: 'Boîte et embrayage', category: 'wear', generic: true, energies: 'all' },
+    disques_frein: { label: 'Disques de frein', category: 'wear', generic: true, energies: 'all' },
+    plaquettes_frein: { label: 'Plaquettes de frein', category: 'wear', generic: true, energies: 'all' },
     vidange_boite: { label: 'Vidange boîte de vitesses', category: 'periodic', generic: false, energies: 'thermal' },
     bougies: { label: 'Bougies', category: 'periodic', generic: true, energies: 'thermal' }
 };
 
 // ===== État global =====
-const APP_VERSION = '1.33';
+const APP_VERSION = '1.34';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -165,7 +166,6 @@ function setupEventListeners() {
     document.getElementById('vehicle-limits-list').addEventListener('input', () => {
         limitsUserEdited = true;
     });
-    document.getElementById('btn-recalc-limits').addEventListener('click', recalcLimitsFormInputs);
 }
 
 async function hardReload() {
@@ -316,26 +316,6 @@ function toggleOtherFields() {
     const modelOtherVisible = document.getElementById('vehicle-model').value === OTHER_VALUE;
     modelOther.style.display = modelOtherVisible ? 'block' : 'none';
     modelOther.required = modelOtherVisible;
-}
-
-// Au moment de l'enregistrement d'un nouveau véhicule, complète les limites
-// laissées vides avec le barème constructeur (filet de sécurité).
-function applyScheduleToEmptyLimits() {
-    const brand = getVehicleBrandValue();
-    const model = getVehicleModelValue();
-    const fuel = document.getElementById('vehicle-fuel').value;
-    const mileage = parseInt(document.getElementById('vehicle-mileage').value);
-    const firstRegistration = document.getElementById('vehicle-first-registration').value;
-    const gearbox = document.getElementById('vehicle-gearbox').value;
-    const schedule = getScheduleForVehicle(findMaintenanceSchedule(brand, model, getVehicleEngineValue()), gearbox);
-    if (!schedule) return;
-    genericTypesForVehicle({ fuel, gearbox }).forEach(type => {
-        const limits = computeScheduleLimits(schedule, type, firstRegistration, null, null, mileage);
-        const dateInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextDate"]`);
-        const kmInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextKm"]`);
-        if (dateInput && !dateInput.value && limits.nextDate) dateInput.value = limits.nextDate;
-        if (kmInput && !kmInput.value && limits.nextKm) kmInput.value = limits.nextKm;
-    });
 }
 
 // ===== Navigation =====
@@ -564,7 +544,6 @@ async function handleVehicleSubmit(e) {
 
     try {
         const isNew = !id;
-        if (isNew) applyScheduleToEmptyLimits();
         if (id) {
             vehicle.id = parseInt(id);
             await dbPut(DB_STORES.VEHICLES, vehicle);
@@ -604,15 +583,6 @@ function genericTypesForVehicle(vehicle) {
     return types;
 }
 
-// Adapte le barème au type de boîte de vitesses du véhicule.
-function getScheduleForVehicle(schedule, gearbox) {
-    if (!schedule) return null;
-    const s = { ...schedule };
-    if (gearbox === 'automatique') s.vidange_boite = { km: 60000 };
-    else if (gearbox === 'manuelle') s.vidange_boite = { km: 100000, months: 96 };
-    return s;
-}
-
 async function createGenericEntretiens(vehicle) {
     const existing = entretiens.filter(e => e.vehicleId === vehicle.id && ENTRETIEN_TYPES[e.type]).map(e => e.type);
     const typesToCreate = genericTypesForVehicle(vehicle).filter(t => !existing.includes(t));
@@ -643,52 +613,6 @@ async function addGenericEntretiens(vehicleId) {
     alert(count > 0 ? `${count} entretien(s) générique(s) ajouté(s).` : 'Tous les entretiens génériques sont déjà présents.');
 }
 
-function recalcLimitsFormInputs() {
-    const vehicleId = document.getElementById('vehicle-id').value;
-    if (!vehicleId) return;
-    const vehicle = vehicles.find(v => v.id === parseInt(vehicleId));
-    if (!vehicle) return;
-    const schedule = getScheduleForVehicle(findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine), vehicle.gearbox);
-    if (!schedule) {
-        alert('Aucun barème constructeur disponible pour cette marque/modèle.');
-        return;
-    }
-    document.querySelectorAll('#vehicle-limits-list [data-entretien-type]').forEach(input => {
-        const type = input.dataset.entretienType;
-        const existing = entretiens.find(e => e.vehicleId === vehicle.id && e.type === type);
-        const limits = computeScheduleLimits(schedule, type, vehicle.firstRegistration, existing ? existing.lastDate : null, existing ? existing.lastKm : null, vehicle.mileage);
-        if (input.dataset.limit === 'nextDate' && limits.nextDate) input.value = limits.nextDate;
-        if (input.dataset.limit === 'nextKm' && limits.nextKm) input.value = limits.nextKm;
-    });
-    limitsUserEdited = true;
-    alert('Limites recalculées selon le barème constructeur. Vérifiez puis enregistrez le véhicule pour appliquer.');
-}
-
-async function applyScheduleToVehicle(vehicleId) {
-    const vehicle = vehicles.find(v => v.id === vehicleId);
-    if (!vehicle) return;
-    const schedule = getScheduleForVehicle(findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine), vehicle.gearbox);
-    if (!schedule) {
-        alert('Aucun barème constructeur disponible pour cette marque/modèle. Vous pouvez renseigner les limites manuellement via « Modifier le véhicule ».');
-        return;
-    }
-    if (!confirm('Recalculer les limites de tous les entretiens de ce véhicule selon le barème constructeur ?\n\nLes valeurs actuelles seront remplacées.')) return;
-    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId && ENTRETIEN_TYPES[e.type]);
-    let updated = 0;
-    for (const e of vehicleEntretiens) {
-        const limits = computeScheduleLimits(schedule, e.type, vehicle.firstRegistration, e.lastDate, e.lastKm, vehicle.mileage);
-        if (!limits.nextDate && !limits.nextKm) continue;
-        e.nextDate = limits.nextDate || null;
-        e.nextKm = limits.nextKm || null;
-        await dbPut(DB_STORES.ENTRETIENS, e);
-        updated++;
-    }
-    await loadData();
-    renderAll();
-    refreshVehicleDetailIfOpen();
-    alert(`${updated} entretien(s) mis à jour selon le barème constructeur.`);
-}
-
 async function updateEntretienLimit(id, field, value) {
     const entretien = entretiens.find(e => e.id === id);
     if (!entretien) return;
@@ -707,34 +631,6 @@ async function updateEntretienLimit(id, field, value) {
     }
 }
 
-// Calcule les limites pré-remplies pour un type d'entretien à partir du barème.
-// Priorité de référence :
-// 1. Dernière réalisation connue (lastDate/lastKm) -> prochaine échéance = réalisation + intervalle
-// 2. Sans historique : première échéance constructeur depuis la mise en circulation
-//    (date) et depuis zéro (km). Pour un véhicule ancien sans factures, ces
-//    échéances sont dans le passé -> l'entretien s'affiche en RETARD, ce qui
-//    est la seule conclusion honnête sans preuve d'entretien.
-// 3. Si ni date de mise en circulation ni historique : aujourd'hui + intervalle.
-function computeScheduleLimits(schedule, type, firstRegistration, lastDate, lastKm, mileage) {
-    const interval = schedule ? schedule[type] : null;
-    if (!interval) return { nextDate: '', nextKm: '' };
-    let nextDate = '';
-    let nextKm = '';
-    if (interval.months) {
-        let base;
-        if (lastDate) base = new Date(lastDate);
-        else if (firstRegistration) base = new Date(firstRegistration);
-        else base = new Date();
-        base.setMonth(base.getMonth() + interval.months);
-        nextDate = base.toISOString().split('T')[0];
-    }
-    if (interval.km) {
-        if (lastKm) nextKm = lastKm + interval.km;
-        else nextKm = interval.km;
-    }
-    return { nextDate, nextKm };
-}
-
 function renderVehicleLimitsSection(vehicleId) {
     const section = document.getElementById('vehicle-limits-section');
     const list = document.getElementById('vehicle-limits-list');
@@ -751,20 +647,16 @@ function renderVehicleLimitsSection(vehicleId) {
                 nextKm: e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''
             }));
     } else {
-        // Nouveau véhicule : entretiens génériques selon l'énergie choisie,
-        // pré-remplis avec le barème constructeur en tenant compte de la
-        // date de première mise en circulation et du kilométrage actuel
+        // Nouveau véhicule : entretiens génériques selon l'énergie et la boîte
+        // choisies. Limites laissées vides pour saisie manuelle.
         const fuel = document.getElementById('vehicle-fuel').value;
-        const brand = getVehicleBrandValue();
-        const model = getVehicleModelValue();
-        const mileage = parseInt(document.getElementById('vehicle-mileage').value);
-        const firstRegistration = document.getElementById('vehicle-first-registration').value;
         const gearbox = document.getElementById('vehicle-gearbox').value;
-        const schedule = getScheduleForVehicle(findMaintenanceSchedule(brand, model, getVehicleEngineValue()), gearbox);
-        items = genericTypesForVehicle({ fuel, gearbox }).map(type => {
-            const limits = computeScheduleLimits(schedule, type, firstRegistration, null, null, mileage);
-            return { type, label: ENTRETIEN_TYPES[type].label, nextDate: limits.nextDate, nextKm: limits.nextKm };
-        });
+        items = genericTypesForVehicle({ fuel, gearbox }).map(type => ({
+            type,
+            label: ENTRETIEN_TYPES[type].label,
+            nextDate: '',
+            nextKm: ''
+        }));
     }
 
     if (!items.length) {
@@ -1217,21 +1109,28 @@ function showVehicleDetail(vehicleId) {
     const avgFuelPrice = totalLiters > 0 ? totalFuelCost / totalLiters : null;
     const lastFillup = [...vehicleFillups].sort((a, b) => Number(b.km) - Number(a.km))[0];
 
-    // Liste des entretiens AU FORMAT des informations générales (label / valeur),
-    // triés par catégorie. Seuls les entretiens avec une échéance définie
-    // (date ou kilométrage) sont affichés. La gestion se fait via le formulaire véhicule.
-    const categoriesOrder = ['controls', 'periodic', 'wear', 'thermal', 'electric', 'other'];
+    // Liste des entretiens au format des informations générales (label / valeur).
+    // Les entretiens communs à tous les véhicules sont affichés en premier ;
+    // ceux qui dépendent de l'énergie, de la boîte de vitesses ou d'autres
+    // informations du véhicule sont marqués d'un astérisque.
+    // Affiche les entretiens avec une limite OU une dernière réalisation connue.
+    const isCommonEntretien = (e) => {
+        const t = ENTRETIEN_TYPES[e.type] || {};
+        return t.energies === 'all' && e.type !== 'vidange_boite';
+    };
     const sortedEntretiens = [...vehicleEntretiens]
-        .filter(e => e.nextDate || (e.nextKm !== null && e.nextKm !== undefined))
+        .filter(e => e.nextDate || (e.nextKm !== null && e.nextKm !== undefined) || e.lastDate || e.lastKm)
         .sort((a, b) => {
-        const ca = categoriesOrder.indexOf((ENTRETIEN_TYPES[a.type] || {}).category || 'other');
-        const cb = categoriesOrder.indexOf((ENTRETIEN_TYPES[b.type] || {}).category || 'other');
-        if (ca !== cb) return ca - cb;
-        return ((ENTRETIEN_TYPES[a.type] || {}).label || a.type).localeCompare((ENTRETIEN_TYPES[b.type] || {}).label || b.type);
-    });
+            const ca = isCommonEntretien(a) ? 0 : 1;
+            const cb = isCommonEntretien(b) ? 0 : 1;
+            if (ca !== cb) return ca - cb;
+            return ((ENTRETIEN_TYPES[a.type] || {}).label || a.type).localeCompare((ENTRETIEN_TYPES[b.type] || {}).label || b.type);
+        });
     const entretiensHtml = sortedEntretiens.map(e => {
         const status = computeEntretienStatus(e, vehicle);
         const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
+        const dependent = !isCommonEntretien(e);
+        const label = typeInfo.label + (dependent ? ' *' : '');
         let colorClass = 'text-success';
         if (status.status === 'na') colorClass = 'text-muted';
         else if (status.status === 'danger') colorClass = 'text-danger';
@@ -1240,13 +1139,19 @@ function showVehicleDetail(vehicleId) {
         if (e.nextDate) parts.push(formatDate(e.nextDate));
         if (e.nextKm !== null && e.nextKm !== undefined) parts.push(`${Number(e.nextKm).toLocaleString('fr-FR')} km`);
         const valueHtml = parts.length ? parts.join('<br>') : 'Non défini';
+        const lastParts = [];
+        if (e.lastDate) lastParts.push(formatDate(e.lastDate));
+        if (e.lastKm !== null && e.lastKm !== undefined) lastParts.push(`${Number(e.lastKm).toLocaleString('fr-FR')} km`);
+        const lastHtml = lastParts.length ? `<br><small class="text-muted">Dernier : ${lastParts.join(' · ')}</small>` : '';
         return `
             <div class="detail-row">
-                <span class="detail-label">${typeInfo.label}</span>
+                <span class="detail-label">${label}${lastHtml}</span>
                 <span class="detail-value ${colorClass}">${valueHtml}</span>
             </div>
         `;
-    }).join('');
+    }).join('') + (sortedEntretiens.some(e => !isCommonEntretien(e))
+        ? '<p class="text-muted" style="font-size:0.75rem; margin-top:0.5rem;">* Dépend de l\'énergie, de la boîte de vitesses ou d\'autres informations du véhicule.</p>'
+        : '');
 
     const content = `
         <h2>${escapeHTML(vehicle.name)}</h2>
@@ -1271,10 +1176,7 @@ function showVehicleDetail(vehicleId) {
 
         <div class="detail-section">
             <h3>Entretiens</h3>
-            ${entretiensHtml || '<p class="text-muted">Aucun entretien avec échéance définie.</p>'}
-            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                <button class="btn btn-sm btn-secondary mt-1" onclick="applyScheduleToVehicle(${vehicle.id})">Recalculer les limites (barème)</button>
-            </div>
+            ${entretiensHtml || '<p class="text-muted">Aucun entretien renseigné.</p>'}
         </div>
 
         <div class="detail-section">

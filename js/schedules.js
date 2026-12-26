@@ -1,80 +1,7 @@
-// ===== Base Renault : Clio III et Kadjar =====
-// Motorisations et limites constructeur sourcées :
-// - Motorisations Clio III : Wikipédia (Renault Clio III), AUTODOC
-// - Motorisations Kadjar : bymycar.fr, aramisauto.com, L'Argus
-// - Intervalles Clio III : odopass.fr (vidange 15 000 km/1 an essence
-//   atmosphérique, bougies 60 000 km, courroie 120 000 km), auto-doc.fr
-//   (courroie ~120 000 km essence, ~160 000 km diesels 1.5 dCi)
-// - Liquide de frein : tous les 2 ans (Feu Vert)
-// - Amortisseurs : ~80 000 km (ad.fr, auto-doc.fr, vroomly.com ; odopass.fr
-//   indique remplacement à 100 000 km, contrôle tous les 20 000 km)
-// - Embrayage : 120 000 à 200 000 km selon usage, retenu 150 000 km
-//   (auto-doc.fr, iracing.fr, mycar83.fr, turbo-tendances.fr)
-// - Vidange huile de boîte (poste "Vidange boîte de vitesses") :
-//   * Boîte AUTOMATIQUE (EDC) : 60 000 km (Getrag/Magna, specialists)
-//     (autocopilot.fr, piecesetpneus.com, shiftech.eu, garage-best-auto.fr)
-//   * Boîte MANUELLE : Renault indique "à vie", experts recommandent
-//     100 000 km ou 8 ans (60 000 km en usage intensif)
-//     (auto-doc.fr, piecesetpneus.com)
-// Les motorisations à chaîne de distribution (Kadjar TCe) n'ont pas
-// d'échéance de courroie.
-// Valeurs indicatives : le carnet constructeur prime. À revérifier annuellement.
-
-// ===== Groupes de limites par type de motorisation =====
-const RENAULT_INTERVAL_GROUPS = {
-    // Clio III essence atmosphérique et 1.2 TCe (courroie de distribution)
-    clio3_essence: {
-        vidange: { km: 15000, months: 12 },
-        filtre_air: { km: 40000, months: 24 },
-        filtre_habitacle: { km: 15000, months: 12 },
-        filtre_carburant: { km: 60000, months: 24 },
-        distribution: { km: 120000, months: 60 },
-        liquide_frein: { months: 24 },
-        liquide_refroidissement: { km: 100000, months: 60 },
-        bougies: { km: 60000, months: 48 },
-        // Sources : ad.fr, auto-doc.fr, vroomly.com -> amortisseurs ~80 000 km
-        amortisseurs: { km: 80000 },
-        // Sources : auto-doc.fr, iracing.fr, mycar83.fr -> embrayage 120 000 à 200 000 km
-        // Vidange huile de boîte recommandée tous les 60 000 km (surtout boîte EDC)
-        embrayage: { km: 150000 }
-    },
-    // Clio III diesel 1.2 dCi / 1.5 dCi (courroie)
-    clio3_diesel: {
-        vidange: { km: 20000, months: 12 },
-        filtre_air: { km: 40000, months: 24 },
-        filtre_habitacle: { km: 15000, months: 12 },
-        filtre_carburant: { km: 60000, months: 24 },
-        distribution: { km: 160000, months: 60 },
-        liquide_frein: { months: 24 },
-        liquide_refroidissement: { km: 100000, months: 60 },
-        amortisseurs: { km: 80000 },
-        embrayage: { km: 150000 }
-    },
-    // Kadjar essence TCe (chaîne de distribution : pas d'échéance courroie)
-    kadjar_essence: {
-        vidange: { km: 20000, months: 12 },
-        filtre_air: { km: 40000, months: 24 },
-        filtre_habitacle: { km: 15000, months: 12 },
-        filtre_carburant: { km: 60000, months: 24 },
-        liquide_frein: { months: 24 },
-        liquide_refroidissement: { km: 100000, months: 60 },
-        bougies: { km: 60000, months: 48 },
-        amortisseurs: { km: 80000 },
-        embrayage: { km: 150000 }
-    },
-    // Kadjar diesel 1.5 dCi / 1.6 dCi / 1.7 Blue dCi (courroie)
-    kadjar_diesel: {
-        vidange: { km: 20000, months: 12 },
-        filtre_air: { km: 40000, months: 24 },
-        filtre_habitacle: { km: 15000, months: 12 },
-        filtre_carburant: { km: 60000, months: 24 },
-        distribution: { km: 160000, months: 60 },
-        liquide_frein: { months: 24 },
-        liquide_refroidissement: { km: 100000, months: 60 },
-        amortisseurs: { km: 80000 },
-        embrayage: { km: 150000 }
-    }
-};
+// ===== Listes Renault : Clio III et Kadjar =====
+// Motorisations sourcées : Wikipédia (Renault Clio III), AUTODOC,
+// bymycar.fr, aramisauto.com, L'Argus.
+// Les limites d'entretien sont saisies manuellement par l'utilisateur.
 
 // ===== Motorisations par modèle =====
 const RENAULT_MODELS = {
@@ -138,10 +65,3 @@ function findMotorizationAnywhere(engine) {
     return all.find(m => normalizeText(m.label).includes(e)) || null;
 }
 
-// Barème d'entretien d'une motorisation (ou null si inconnue).
-function findMaintenanceSchedule(brand, model, engine) {
-    if (normalizeText(brand) !== 'renault') return null;
-    const motorization = findMotorization(model, engine);
-    if (!motorization) return null;
-    return RENAULT_INTERVAL_GROUPS[motorization.group] || null;
-}
