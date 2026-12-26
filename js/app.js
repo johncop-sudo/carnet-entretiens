@@ -24,7 +24,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.35';
+const APP_VERSION = '1.36';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -681,25 +681,25 @@ function renderVehicleLimitsSection(vehicleId) {
     let items = [];
 
     if (vehicleId) {
-        // Édition : tous les entretiens existants du véhicule avec leurs limites
+        // Édition : entretiens existants avec leurs intervalles (mois / km)
         items = entretiens
-            .filter(e => e.vehicleId === vehicleId)
+            .filter(e => e.vehicleId === vehicleId && ENTRETIEN_TYPES[e.type])
             .map(e => ({
                 type: e.type,
-                label: (ENTRETIEN_TYPES[e.type] || { label: e.type }).label,
-                nextDate: e.nextDate || '',
-                nextKm: e.nextKm !== null && e.nextKm !== undefined ? e.nextKm : ''
+                label: ENTRETIEN_TYPES[e.type].label,
+                intervalMonths: e.intervalMonths || '',
+                intervalKm: e.intervalKm || ''
             }));
     } else {
-        // Nouveau véhicule : entretiens génériques selon l'énergie et la boîte
-        // choisies. Limites laissées vides pour saisie manuelle.
+        // Nouveau véhicule : entretiens génériques selon l'énergie et la boîte,
+        // intervalles laissés vides pour saisie manuelle
         const fuel = document.getElementById('vehicle-fuel').value;
         const gearbox = document.getElementById('vehicle-gearbox').value;
         items = genericTypesForVehicle({ fuel, gearbox }).map(type => ({
             type,
             label: ENTRETIEN_TYPES[type].label,
-            nextDate: '',
-            nextKm: ''
+            intervalMonths: '',
+            intervalKm: ''
         }));
     }
 
@@ -711,8 +711,8 @@ function renderVehicleLimitsSection(vehicleId) {
     list.innerHTML = items.map(item => `
         <div class="vehicle-limit-row">
             <span class="vehicle-limit-label">${escapeHTML(item.label)}</span>
-            <input type="date" title="Date limite" data-entretien-type="${item.type}" data-limit="nextDate" value="${item.nextDate}">
-            <input type="number" placeholder="Km limite" title="Kilométrage limite" data-entretien-type="${item.type}" data-limit="nextKm" value="${item.nextKm}">
+            <input type="number" min="0" placeholder="Mois" title="Intervalle en mois" data-entretien-type="${item.type}" data-limit="intervalMonths" value="${item.intervalMonths}">
+            <input type="number" min="0" placeholder="Km" title="Intervalle en km" data-entretien-type="${item.type}" data-limit="intervalKm" value="${item.intervalKm}">
         </div>
     `).join('');
 }
@@ -727,28 +727,32 @@ async function saveVehicleLimits(vehicleId, isNew) {
     });
 
     for (const [type, limits] of Object.entries(limitsByType)) {
-        const nextDate = limits.nextDate || null;
-        const nextKm = limits.nextKm ? parseInt(limits.nextKm) : null;
-        if (isNew) {
+        const intervalMonths = limits.intervalMonths ? parseInt(limits.intervalMonths) : null;
+        const intervalKm = limits.intervalKm ? parseInt(limits.intervalKm) : null;
+        let frequencyType = 'na';
+        if (intervalMonths && intervalKm) frequencyType = 'both';
+        else if (intervalMonths) frequencyType = 'months';
+        else if (intervalKm) frequencyType = 'km';
+
+        const existing = entretiens.find(e => e.vehicleId === vehicleId && e.type === type);
+        if (existing) {
+            existing.frequencyType = frequencyType;
+            existing.intervalMonths = intervalMonths;
+            existing.intervalKm = intervalKm;
+            await dbPut(DB_STORES.ENTRETIENS, existing);
+        } else {
             await dbAdd(DB_STORES.ENTRETIENS, {
                 vehicleId,
                 type,
-                frequencyType: 'na',
-                intervalKm: null,
-                intervalMonths: null,
-                nextDate,
-                nextKm,
+                frequencyType,
+                intervalKm,
+                intervalMonths,
+                nextDate: null,
+                nextKm: null,
                 lastDate: null,
                 lastKm: null,
                 notes: ''
             });
-        } else {
-            const existing = entretiens.find(e => e.vehicleId === vehicleId && e.type === type);
-            if (existing) {
-                existing.nextDate = nextDate;
-                existing.nextKm = nextKm;
-                await dbPut(DB_STORES.ENTRETIENS, existing);
-            }
         }
     }
 }
@@ -1163,7 +1167,10 @@ function showVehicleDetail(vehicleId) {
         return t.energies === 'all' && e.type !== 'vidange_boite';
     };
     const sortedEntretiens = [...vehicleEntretiens]
-        .filter(e => e.nextDate || (e.nextKm !== null && e.nextKm !== undefined) || e.lastDate || e.lastKm)
+        .filter(e => {
+            const c = computeNextFromInterval(e, vehicle);
+            return c.nextDate || c.nextKm !== '' || e.lastDate || e.lastKm;
+        })
         .sort((a, b) => {
             const ca = isCommonEntretien(a) ? 0 : 1;
             const cb = isCommonEntretien(b) ? 0 : 1;
@@ -1179,9 +1186,10 @@ function showVehicleDetail(vehicleId) {
         if (status.status === 'na') colorClass = 'text-muted';
         else if (status.status === 'danger') colorClass = 'text-danger';
         else if (status.status === 'warning') colorClass = 'text-warning';
+        const computed = computeNextFromInterval(e, vehicle);
         const parts = [];
-        if (e.nextDate) parts.push(formatDate(e.nextDate));
-        if (e.nextKm !== null && e.nextKm !== undefined) parts.push(`${Number(e.nextKm).toLocaleString('fr-FR')} km`);
+        if (computed.nextDate) parts.push(formatDate(computed.nextDate));
+        if (computed.nextKm !== '') parts.push(`${Number(computed.nextKm).toLocaleString('fr-FR')} km`);
         const valueHtml = parts.length ? parts.join('<br>') : 'Non défini';
         const lastParts = [];
         if (e.lastDate) lastParts.push(formatDate(e.lastDate));
@@ -1276,88 +1284,51 @@ function fuelLabel(fuel) {
 }
 
 // ===== Alerts Computation =====
-function computeEntretienStatus(entretien, vehicle) {
-    // Échéances directes paramétrées dans la fiche (prioritaires sur les intervalles)
-    const hasDirectKm = entretien.nextKm !== null && entretien.nextKm !== undefined;
-    const hasDirectDate = !!entretien.nextDate;
-    if (hasDirectKm || hasDirectDate) {
-        const today = new Date();
-        const threeMonthsFromNow = new Date(today);
-        threeMonthsFromNow.setMonth(today.getMonth() + 3);
-        const nextKm = hasDirectKm ? Number(entretien.nextKm) : null;
-        const nextDate = hasDirectDate ? new Date(entretien.nextDate) : null;
-        let isOverdue = false;
-        let isSoon = false;
-        if (nextKm !== null && vehicle.mileage !== null && vehicle.mileage !== undefined) {
-            if (Number(vehicle.mileage) >= nextKm) isOverdue = true;
-            else if (nextKm - Number(vehicle.mileage) <= 1000) isSoon = true;
-        }
-        if (nextDate) {
-            if (today >= nextDate) isOverdue = true;
-            else if (nextDate <= threeMonthsFromNow) isSoon = true;
-        }
-        let status = 'ok';
-        if (isOverdue) status = 'danger';
-        else if (isSoon) status = 'warning';
-        return { status, nextKm, nextDate };
+// Calcule la prochaine échéance (date et/km) d'un entretien à partir de ses
+// intervalles (intervalMonths/intervalKm) et des informations du véhicule :
+// - si une facture de référence existe (lastDate/lastKm), on part de cette réalisation
+// - sinon on part de la mise en circulation (date) et du kilométrage actuel (km)
+function computeNextFromInterval(entretien, vehicle) {
+    let nextDate = '';
+    let nextKm = '';
+    if (entretien.intervalMonths) {
+        let base;
+        if (entretien.lastDate) base = new Date(entretien.lastDate);
+        else if (vehicle.firstRegistration) base = new Date(vehicle.firstRegistration);
+        else base = new Date();
+        base.setMonth(base.getMonth() + Number(entretien.intervalMonths));
+        nextDate = base.toISOString().split('T')[0];
     }
+    if (entretien.intervalKm) {
+        if (entretien.lastKm) nextKm = Number(entretien.lastKm) + Number(entretien.intervalKm);
+        else if (vehicle.mileage) nextKm = Number(vehicle.mileage) + Number(entretien.intervalKm);
+        else nextKm = Number(entretien.intervalKm);
+    }
+    return { nextDate, nextKm };
+}
 
-    if (entretien.frequencyType === 'na') {
-        return { status: 'na' };
-    }
+function computeEntretienStatus(entretien, vehicle) {
+    const computed = computeNextFromInterval(entretien, vehicle);
+    const nextKm = computed.nextKm === '' ? null : Number(computed.nextKm);
+    const nextDate = computed.nextDate ? new Date(computed.nextDate) : null;
+    if (nextKm === null && !nextDate) return { status: 'na', nextKm: null, nextDate: null };
 
     const today = new Date();
     const threeMonthsFromNow = new Date(today);
     threeMonthsFromNow.setMonth(today.getMonth() + 3);
-    const oneWeekFromNow = new Date(today);
-    oneWeekFromNow.setDate(today.getDate() + 7);
-
-    let nextKm = null;
-    let nextDate = null;
     let isOverdue = false;
     let isSoon = false;
-
-    // Check km-based
-    if (entretien.intervalKm && vehicle.mileage !== null) {
-        const lastKm = entretien.lastKm || 0;
-        nextKm = lastKm + entretien.intervalKm;
-        if (vehicle.mileage >= nextKm) {
-            isOverdue = true;
-        } else if (nextKm - vehicle.mileage <= 1000) {
-            isSoon = true;
-        }
+    if (nextKm !== null && vehicle.mileage !== null && vehicle.mileage !== undefined) {
+        if (Number(vehicle.mileage) >= nextKm) isOverdue = true;
+        else if (nextKm - Number(vehicle.mileage) <= 1000) isSoon = true;
     }
-
-    // Check time-based
-    if (entretien.intervalMonths && entretien.lastDate) {
-        const lastDate = new Date(entretien.lastDate);
-        nextDate = new Date(lastDate);
-        nextDate.setMonth(lastDate.getMonth() + entretien.intervalMonths);
-        if (today >= nextDate) {
-            isOverdue = true;
-        } else if (nextDate <= threeMonthsFromNow) {
-            isSoon = true;
-        }
+    if (nextDate) {
+        if (today >= nextDate) isOverdue = true;
+        else if (nextDate <= threeMonthsFromNow) isSoon = true;
     }
-
-    // If no lastDate but has intervalMonths, assume from vehicle firstRegistration
-    if (entretien.intervalMonths && !entretien.lastDate && vehicle.firstRegistration) {
-        const regDate = new Date(vehicle.firstRegistration);
-        nextDate = new Date(regDate);
-        nextDate.setMonth(regDate.getMonth() + entretien.intervalMonths);
-        // Find the next occurrence after today
-        while (nextDate < today) {
-            nextDate.setMonth(nextDate.getMonth() + entretien.intervalMonths);
-        }
-        if (nextDate <= threeMonthsFromNow) {
-            isSoon = true;
-        }
-    }
-
     let status = 'ok';
     if (isOverdue) status = 'danger';
     else if (isSoon) status = 'warning';
-
     return { status, nextKm, nextDate };
 }
 
