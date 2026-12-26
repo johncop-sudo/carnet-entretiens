@@ -22,7 +22,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.26';
+const APP_VERSION = '1.27';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -133,8 +133,9 @@ function setupEventListeners() {
         maybeRefreshLimits();
     });
     setupDropdown('vehicle-engine-toggle', 'vehicle-engine-menu', (value, label) => {
-        document.getElementById('vehicle-engine').value = label;
-        const motorization = getMotorizationsForModel(getVehicleModelValue()).find(m => m.id === value);
+        document.getElementById('vehicle-engine').value = value;
+        document.getElementById('vehicle-engine-toggle').textContent = label;
+        const motorization = findMotorizationAnywhere(value);
         if (motorization) {
             document.getElementById('vehicle-fuel').value = motorization.fuel;
             document.getElementById('vehicle-timing').value = motorization.timing;
@@ -255,18 +256,34 @@ function populateModelDropdown(selected) {
 
 function populateEngineDropdown(selected) {
     const model = getVehicleModelValue();
-    const motorizations = getMotorizationsForModel(model);
+    let motorizations = getMotorizationsForModel(model);
+    if (!motorizations.length) {
+        // Fallback : toutes les motorisations Renault (comme le fallback des modèles)
+        motorizations = [...getMotorizationsForModel('Clio III'), ...getMotorizationsForModel('Kadjar')];
+    }
     fillDropdownMenu('vehicle-engine-menu',
         motorizations.map(m => ({ value: m.id, label: m.label })));
-    if (selected !== undefined) setVehicleEngineValue(selected);
+    setVehicleEngineValue(selected || '');
 }
 
 function setVehicleEngineValue(value) {
-    document.getElementById('vehicle-engine').value = value || '';
+    const hidden = document.getElementById('vehicle-engine');
+    const toggle = document.getElementById('vehicle-engine-toggle');
+    const motorization = findMotorizationAnywhere(value);
+    if (motorization) {
+        hidden.value = motorization.id;
+        toggle.textContent = motorization.label;
+    } else {
+        hidden.value = value || '';
+        toggle.textContent = value || 'Sélectionner la motorisation...';
+    }
 }
 
 function getVehicleEngineValue() {
-    return document.getElementById('vehicle-engine').value;
+    const hidden = document.getElementById('vehicle-engine');
+    const motorization = findMotorizationAnywhere(hidden.value);
+    if (motorization) return motorization.label;
+    return hidden.value;
 }
 
 function setVehicleModelValue(value) {

@@ -108,6 +108,16 @@ function findMotorization(model, engine) {
     return list.find(m => normalizeText(m.label).includes(e)) || null;
 }
 
+// Retrouve une motorisation Renault dans tous les modèles (fallback global).
+function findMotorizationAnywhere(engine) {
+    const all = [...getMotorizationsForModel('Clio III'), ...getMotorizationsForModel('Kadjar')];
+    const e = normalizeText(engine);
+    if (!e) return null;
+    const exact = all.find(m => m.id === engine || normalizeText(m.label) === e);
+    if (exact) return exact;
+    return all.find(m => normalizeText(m.label).includes(e)) || null;
+}
+
 // Barème d'entretien d'une motorisation (ou null si inconnue).
 function findMaintenanceSchedule(brand, model, engine) {
     if (normalizeText(brand) !== 'renault') return null;
