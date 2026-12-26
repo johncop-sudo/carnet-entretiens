@@ -179,6 +179,9 @@ function toDbRow(store, obj) {
     const map = FIELD_MAPS[store] || {};
     const row = {};
     Object.entries(obj).forEach(([key, value]) => {
+        // id est une colonne IDENTITY GENERATED ALWAYS côté Supabase :
+        // ne jamais l'envoyer dans un body INSERT/UPDATE (erreur 428C9).
+        if (key === 'id') return;
         row[map[key] || key] = value;
     });
     return row;
@@ -305,10 +308,12 @@ async function dbAdd(store, data) {
 
 async function dbPut(store, data) {
     if (dataMode === 'supabase') {
+        const clean = { ...data };
+        delete clean.id;
         await sbRequest(store, {
             method: 'PATCH',
             query: `id=eq.${data.id}`,
-            body: toDbRow(store, data),
+            body: toDbRow(store, clean),
             prefer: 'return=minimal'
         });
         return data.id;

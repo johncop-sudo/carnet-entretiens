@@ -22,7 +22,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.27';
+const APP_VERSION = '1.28';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
