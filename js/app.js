@@ -22,7 +22,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.28';
+const APP_VERSION = '1.29';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -330,7 +330,7 @@ function applyScheduleToEmptyLimits() {
     const schedule = findMaintenanceSchedule(brand, model, getVehicleEngineValue());
     if (!schedule) return;
     genericTypesForFuel(fuel).forEach(type => {
-        const limits = computeScheduleLimits(schedule, type, firstRegistration, mileage);
+        const limits = computeScheduleLimits(schedule, type, null, null, mileage);
         const dateInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextDate"]`);
         const kmInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextKm"]`);
         if (dateInput && !dateInput.value && limits.nextDate) dateInput.value = limits.nextDate;
@@ -636,7 +636,9 @@ function recalcLimitsFormInputs() {
         return;
     }
     document.querySelectorAll('#vehicle-limits-list [data-entretien-type]').forEach(input => {
-        const limits = computeScheduleLimits(schedule, input.dataset.entretienType, vehicle.firstRegistration, vehicle.mileage);
+        const type = input.dataset.entretienType;
+        const existing = entretiens.find(e => e.vehicleId === vehicle.id && e.type === type);
+        const limits = computeScheduleLimits(schedule, type, existing ? existing.lastDate : null, existing ? existing.lastKm : null, vehicle.mileage);
         if (input.dataset.limit === 'nextDate' && limits.nextDate) input.value = limits.nextDate;
         if (input.dataset.limit === 'nextKm' && limits.nextKm) input.value = limits.nextKm;
     });
@@ -656,7 +658,7 @@ async function applyScheduleToVehicle(vehicleId) {
     const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId && ENTRETIEN_TYPES[e.type]);
     let updated = 0;
     for (const e of vehicleEntretiens) {
-        const limits = computeScheduleLimits(schedule, e.type, vehicle.firstRegistration, vehicle.mileage);
+        const limits = computeScheduleLimits(schedule, e.type, e.lastDate, e.lastKm, vehicle.mileage);
         if (!limits.nextDate && !limits.nextKm) continue;
         e.nextDate = limits.nextDate || null;
         e.nextKm = limits.nextKm || null;
@@ -687,46 +689,27 @@ async function updateEntretienLimit(id, field, value) {
     }
 }
 
-// Prochaine échéance en km : premier multiple de l'intervalle strictement
-// au-dessus du kilométrage actuel (ex. intervalle 20000, 45000 km -> 60000).
-function computeNextKm(mileage, intervalKm) {
-    if (!intervalKm || intervalKm <= 0) return null;
-    if (!mileage || mileage <= 0) return intervalKm;
-    return (Math.floor(mileage / intervalKm) + 1) * intervalKm;
-}
-
-// Prochaine échéance en date : premier anniversaire de la mise en circulation
-// + intervalle de mois qui est dans le futur. Sans date de mise en circulation,
-// on part d'aujourd'hui + intervalle.
-function computeNextDate(firstRegistration, intervalMonths) {
-    if (!intervalMonths || intervalMonths <= 0) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (!firstRegistration) {
-        const d = new Date(today);
-        d.setMonth(d.getMonth() + intervalMonths);
-        return d;
-    }
-    const next = new Date(firstRegistration);
-    let guard = 0;
-    while (next <= today && guard < 1200) {
-        next.setMonth(next.getMonth() + intervalMonths);
-        guard++;
-    }
-    return next;
-}
-
-// Calcule les limites pré-remplies pour un type d'entretien à partir du barème,
-// en tenant compte de la mise en circulation et du kilométrage actuel.
-function computeScheduleLimits(schedule, type, firstRegistration, mileage) {
+// Calcule les limites pré-remplies pour un type d'entretien à partir du barème.
+// Si un dernier entretien est connu (lastDate/lastKm), la prochaine échéance
+// est calculée depuis cette réalisation. Sinon, on part d'aujourd'hui (date)
+// et du kilométrage actuel (km) — jamais de la mise en circulation, qui
+// produirait des échéances aberrantes pour les véhicules sans historique.
+function computeScheduleLimits(schedule, type, lastDate, lastKm, mileage) {
     const interval = schedule ? schedule[type] : null;
     if (!interval) return { nextDate: '', nextKm: '' };
-    const nextKm = computeNextKm(mileage, interval.km);
-    const nextDate = computeNextDate(firstRegistration, interval.months);
-    return {
-        nextDate: nextDate ? nextDate.toISOString().split('T')[0] : '',
-        nextKm: nextKm || ''
-    };
+    let nextDate = '';
+    let nextKm = '';
+    if (interval.months) {
+        const base = lastDate ? new Date(lastDate) : new Date();
+        base.setMonth(base.getMonth() + interval.months);
+        nextDate = base.toISOString().split('T')[0];
+    }
+    if (interval.km) {
+        if (lastKm) nextKm = lastKm + interval.km;
+        else if (mileage) nextKm = mileage + interval.km;
+        else nextKm = interval.km;
+    }
+    return { nextDate, nextKm };
 }
 
 function renderVehicleLimitsSection(vehicleId) {
@@ -755,7 +738,7 @@ function renderVehicleLimitsSection(vehicleId) {
         const firstRegistration = document.getElementById('vehicle-first-registration').value;
         const schedule = findMaintenanceSchedule(brand, model, getVehicleEngineValue());
         items = genericTypesForFuel(fuel).map(type => {
-            const limits = computeScheduleLimits(schedule, type, firstRegistration, mileage);
+            const limits = computeScheduleLimits(schedule, type, null, null, mileage);
             return { type, label: ENTRETIEN_TYPES[type].label, nextDate: limits.nextDate, nextKm: limits.nextKm };
         });
     }
