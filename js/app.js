@@ -971,8 +971,8 @@ function vehicleCardHTML(vehicle) {
                     ${badge}
                 </div>
                 <div class="vehicle-quick-actions">
-                    <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openFillupModal(${vehicle.id})">Plein</button>
-                    <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openFactureModal(null, ${vehicle.id})">Facture</button>
+                    <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openFillupModal(${vehicle.id})" title="Enregistrer un plein d'essence">⛽</button>
+                    <button class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); openFactureModal(null, ${vehicle.id})" title="Enregistrer une facture">📄</button>
                 </div>
             </div>
         </div>
@@ -1266,10 +1266,13 @@ function showVehicleDetail(vehicleId) {
     const avgFuelPrice = totalLiters > 0 ? totalFuelCost / totalLiters : null;
     const lastFillup = [...vehicleFillups].sort((a, b) => Number(b.km) - Number(a.km))[0];
 
-    // Liste des entretiens au format des informations générales (label / valeur),
-    // triés par catégorie. Gestion des entretiens se fait via le formulaire véhicule.
+    // Liste des entretiens AU FORMAT des informations générales (label / valeur),
+    // triés par catégorie. Seuls les entretiens avec une échéance définie
+    // (date ou kilométrage) sont affichés. La gestion se fait via le formulaire véhicule.
     const categoriesOrder = ['controls', 'periodic', 'wear', 'thermal', 'electric', 'other'];
-    const sortedEntretiens = [...vehicleEntretiens].sort((a, b) => {
+    const sortedEntretiens = [...vehicleEntretiens]
+        .filter(e => e.nextDate || (e.nextKm !== null && e.nextKm !== undefined))
+        .sort((a, b) => {
         const ca = categoriesOrder.indexOf((ENTRETIEN_TYPES[a.type] || {}).category || 'other');
         const cb = categoriesOrder.indexOf((ENTRETIEN_TYPES[b.type] || {}).category || 'other');
         if (ca !== cb) return ca - cb;
@@ -1317,11 +1320,9 @@ function showVehicleDetail(vehicleId) {
 
         <div class="detail-section">
             <h3>Entretiens planifiés</h3>
-            ${entretiensHtml || '<p class="text-muted">Aucun entretien planifié.</p>'}
+            ${entretiensHtml || '<p class="text-muted">Aucun entretien avec échéance définie.</p>'}
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                 <button class="btn btn-sm btn-secondary mt-1" onclick="applyScheduleToVehicle(${vehicle.id})">Recalculer les limites (barème)</button>
-                <button class="btn btn-sm btn-secondary mt-1" onclick="addGenericEntretiens(${vehicle.id})">Ajouter les entretiens génériques</button>
-                <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenEntretien(null, ${vehicle.id})">+ Planifier un entretien</button>
             </div>
         </div>
 
