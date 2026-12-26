@@ -17,6 +17,7 @@ const ENTRETIEN_TYPES = {
     liquide_refroidissement: { label: 'Liquide de refroidissement', category: 'periodic', generic: true, energies: 'thermal' },
     amortisseurs: { label: 'Amortisseurs', category: 'wear', generic: true, energies: 'all' },
     embrayage: { label: 'Boîte et embrayage', category: 'wear', generic: true, energies: 'all' },
+    pompe_eau: { label: 'Pompe à eau', category: 'periodic', generic: true, energies: 'thermal' },
     disques_frein: { label: 'Disques de frein', category: 'wear', generic: true, energies: 'all' },
     plaquettes_frein: { label: 'Plaquettes de frein', category: 'wear', generic: true, energies: 'all' },
     vidange_boite: { label: 'Vidange boîte de vitesses', category: 'periodic', generic: false, energies: 'thermal' },
@@ -24,7 +25,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.36';
+const APP_VERSION = '1.37';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -49,7 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 // 'liquide_frein' des fiches existantes et crée 'disques_frein' et
 // 'plaquettes_frein' pour les véhicules qui ne les ont pas encore.
 async function migrateEntretienTypes() {
-    const MIGRATION_KEY = `entretien_types_migration_v1_${getDataMode()}`;
+    const MIGRATION_KEY = `entretien_types_migration_v2_${getDataMode()}`;
     if (localStorage.getItem(MIGRATION_KEY)) return;
     let removed = 0;
     let added = 0;
@@ -63,7 +64,7 @@ async function migrateEntretienTypes() {
         const existingTypes = entretiens
             .filter(e => e.vehicleId === v.id && e.type !== 'liquide_frein')
             .map(e => e.type);
-        for (const type of ['disques_frein', 'plaquettes_frein']) {
+        for (const type of ['disques_frein', 'plaquettes_frein', 'pompe_eau']) {
             if (!existingTypes.includes(type)) {
                 await dbAdd(DB_STORES.ENTRETIENS, {
                     vehicleId: v.id,
@@ -1180,8 +1181,7 @@ function showVehicleDetail(vehicleId) {
     const entretiensHtml = sortedEntretiens.map(e => {
         const status = computeEntretienStatus(e, vehicle);
         const typeInfo = ENTRETIEN_TYPES[e.type] || { label: e.type };
-        const dependent = !isCommonEntretien(e);
-        const label = typeInfo.label + (dependent ? ' *' : '');
+        const label = typeInfo.label;
         let colorClass = 'text-success';
         if (status.status === 'na') colorClass = 'text-muted';
         else if (status.status === 'danger') colorClass = 'text-danger';
@@ -1201,9 +1201,7 @@ function showVehicleDetail(vehicleId) {
                 <span class="detail-value ${colorClass}">${valueHtml}</span>
             </div>
         `;
-    }).join('') + (sortedEntretiens.some(e => !isCommonEntretien(e))
-        ? '<p class="text-muted" style="font-size:0.75rem; margin-top:0.5rem;">* Dépend de l\'énergie, de la boîte de vitesses ou d\'autres informations du véhicule.</p>'
-        : '');
+    }).join('');
 
     const content = `
         <h2>${escapeHTML(vehicle.name)}</h2>
@@ -1254,13 +1252,13 @@ function showVehicleDetail(vehicleId) {
                             ${typesLabels.length ? `<br><span class="detail-label">${typesLabels.join(', ')}</span>` : ''}
                         </div>
                         <div style="display:flex; gap:0.25rem; flex-shrink:0;">
-                            <button class="btn btn-sm btn-secondary" onclick="detailOpenFacture(${f.id}, ${vehicle.id})">Modifier</button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteFacture(${f.id})">Supprimer</button>
+                            <button class="btn btn-xs btn-secondary" onclick="detailOpenFacture(${f.id}, ${vehicle.id})">Modifier</button>
+                            <button class="btn btn-xs btn-danger" onclick="deleteFacture(${f.id})">Supprimer</button>
                         </div>
                     </div>
                 `;
             }).join('') : '<p class="text-muted">Aucune facture.</p>'}
-            <button class="btn btn-sm btn-primary mt-1" onclick="detailOpenFacture(null, ${vehicle.id})">+ Ajouter une facture</button>
+            <button class="btn btn-xs btn-primary mt-1" onclick="detailOpenFacture(null, ${vehicle.id})">+ Ajouter une facture</button>
         </div>
 
         <div class="form-actions">
