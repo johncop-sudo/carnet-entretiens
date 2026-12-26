@@ -1,5 +1,4 @@
-const CACHE_NAME = 'carnet-entretiens-v18';
-const ASSETS = [
+const CACHE_NAME = 'carnet-entretiens-v18';const ASSETS = [
     './',
     './index.html',
     './css/styles.css',

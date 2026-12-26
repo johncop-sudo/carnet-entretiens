@@ -49,6 +49,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
+const APP_VERSION = '1.18';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -201,7 +202,10 @@ async function hardReload() {
             await Promise.all(regs.map(r => r.unregister()));
         }
     } catch (e) { /* continuer malgré tout */ }
-    window.location.reload();
+    // Timestamp anti-cache HTTP pour forcer une requête réseau fraîche
+    const url = new URL(window.location.href);
+    url.searchParams.set('_reload', Date.now().toString());
+    window.location.href = url.toString();
 }
 
 function maybeRefreshLimits() {
@@ -1582,6 +1586,7 @@ async function refreshData() {
 }
 
 function renderSettings() {
+    document.getElementById('app-version').textContent = `Version de l'application : ${APP_VERSION}`;
     const configured = isCloudConfigured();
     const connected = isCloudConnected();
     const mode = getDataMode();
