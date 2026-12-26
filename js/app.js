@@ -25,7 +25,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.38';
+const APP_VERSION = '1.39';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -1056,7 +1056,7 @@ function renderFillups() {
                 <div style="text-align:right;">
                     ${c ? `<div class="fillup-conso">${c.conso.toFixed(1)} L/100</div>` : ''}
                     <div style="font-weight:600;">${Number(f.totalCost).toFixed(2)} €</div>
-                    <button class="btn btn-sm btn-danger" onclick="deleteFillup(${f.id})">Supprimer</button>
+                    <button class="btn btn-xs btn-danger" onclick="deleteFillup(${f.id})">Supprimer</button>
                 </div>
             </div>
         `;
@@ -1246,7 +1246,7 @@ function showVehicleDetail(vehicleId) {
                             ${f.montant ? `<span class="detail-value text-primary"> · ${Number(f.montant).toFixed(2)} €</span>` : ''}
                             ${typesLabels.length ? `<br><span class="detail-label">${typesLabels.join(', ')}</span>` : ''}
                         </div>
-                        <div style="display:flex; gap:0.25rem; flex-shrink:0;">
+                        <div class="row-actions">
                             <button class="btn btn-xs btn-secondary" onclick="detailOpenFacture(${f.id}, ${vehicle.id})">Modifier</button>
                             <button class="btn btn-xs btn-danger" onclick="deleteFacture(${f.id})">Supprimer</button>
                         </div>
