@@ -25,7 +25,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.37';
+const APP_VERSION = '1.38';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -1163,20 +1163,15 @@ function showVehicleDetail(vehicleId) {
     // ceux qui dépendent de l'énergie, de la boîte de vitesses ou d'autres
     // informations du véhicule sont marqués d'un astérisque.
     // Affiche les entretiens avec une limite OU une dernière réalisation connue.
-    const isCommonEntretien = (e) => {
-        const t = ENTRETIEN_TYPES[e.type] || {};
-        return t.energies === 'all' && e.type !== 'vidange_boite';
-    };
     const sortedEntretiens = [...vehicleEntretiens]
         .filter(e => {
             const c = computeNextFromInterval(e, vehicle);
             return c.nextDate || c.nextKm !== '' || e.lastDate || e.lastKm;
         })
         .sort((a, b) => {
-            const ca = isCommonEntretien(a) ? 0 : 1;
-            const cb = isCommonEntretien(b) ? 0 : 1;
-            if (ca !== cb) return ca - cb;
-            return ((ENTRETIEN_TYPES[a.type] || {}).label || a.type).localeCompare((ENTRETIEN_TYPES[b.type] || {}).label || b.type);
+            const la = (ENTRETIEN_TYPES[a.type] || {}).label || a.type;
+            const lb = (ENTRETIEN_TYPES[b.type] || {}).label || b.type;
+            return la.localeCompare(lb, 'fr');
         });
     const entretiensHtml = sortedEntretiens.map(e => {
         const status = computeEntretienStatus(e, vehicle);
