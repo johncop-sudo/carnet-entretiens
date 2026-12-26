@@ -25,7 +25,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.40';
+const APP_VERSION = '1.41';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -534,7 +534,9 @@ function populateVehicleSelect(selectId, selectedId = null) {
 function populateFactureTypeCheckboxes() {
     const container = document.getElementById('facture-types-checkboxes');
     container.innerHTML = '';
-    Object.entries(ENTRETIEN_TYPES).forEach(([key, type]) => {
+    const sortedTypes = Object.entries(ENTRETIEN_TYPES)
+        .sort((a, b) => a[1].label.localeCompare(b[1].label, 'fr'));
+    sortedTypes.forEach(([key, type]) => {
         const label = document.createElement('label');
         label.className = 'checkbox-item';
         const checkbox = document.createElement('input');
@@ -690,7 +692,8 @@ function renderVehicleLimitsSection(vehicleId) {
                 label: ENTRETIEN_TYPES[e.type].label,
                 intervalMonths: e.intervalMonths || '',
                 intervalKm: e.intervalKm || ''
-            }));
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
     } else {
         // Nouveau véhicule : entretiens génériques selon l'énergie et la boîte,
         // intervalles laissés vides pour saisie manuelle
@@ -1169,6 +1172,10 @@ function showVehicleDetail(vehicleId) {
             return c.nextDate || c.nextKm !== '' || e.lastDate || e.lastKm;
         })
         .sort((a, b) => {
+            const statusOrder = { danger: 0, warning: 1, ok: 2, na: 3 };
+            const sa = statusOrder[computeEntretienStatus(a, vehicle).status] ?? 4;
+            const sb = statusOrder[computeEntretienStatus(b, vehicle).status] ?? 4;
+            if (sa !== sb) return sa - sb;
             const la = (ENTRETIEN_TYPES[a.type] || {}).label || a.type;
             const lb = (ENTRETIEN_TYPES[b.type] || {}).label || b.type;
             return la.localeCompare(lb, 'fr');
