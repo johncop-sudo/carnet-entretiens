@@ -13,9 +13,9 @@ Avec synchronisation cloud optionnelle (Supabase) pour partager le même carnet 
 - **Alertes visuelles** :
   - 🟠 Orange : entretien à prévoir dans les 3 prochains mois
   - 🔴 Rouge : entretien en retard ou à faire dans la semaine
-- **Hors-ligne** : les données sont stockées localement (IndexedDB) par défaut
 - **Synchronisation cloud (optionnelle)** : backend Supabase gratuit pour partager le carnet entre téléphones, avec authentification par email
 - **Installable** : utilisable comme une application native sur mobile et ordinateur
+- **Toujours à jour** : le cache applicatif est désactivé pour garantir la récupération automatique des nouvelles versions
 
 ## ☁️ Synchronisation entre téléphones (Supabase)
 
@@ -64,14 +64,13 @@ npx serve .
 
 Puis ouvrez http://localhost:8000
 
-> ⚠️ La PWA (service worker) et la synchro cloud nécessitent HTTPS ou localhost.
+> ⚠️ La synchronisation cloud nécessite une connexion internet (HTTPS).
 
 ## 🗂️ Structure
 
 ```
 ├── index.html              # Application principale (SPA)
 ├── manifest.json           # Manifest PWA
-├── sw.js                   # Service Worker (hors-ligne)
 ├── css/
 │   └── styles.css          # Styles
 ├── js/

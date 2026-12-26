@@ -49,7 +49,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.19';
+const APP_VERSION = '1.20';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -1771,11 +1771,17 @@ function escapeHTML(str) {
         .replace(/'/g, '&#039;');
 }
 
-// ===== Service Worker =====
+// ===== Service Worker : désactivé =====
+// Le service worker causait des blocages de mise à jour (versions figées en
+// cache). On le désenregistre et on vide les caches pour forcer le réseau
+// à chaque chargement, garantissant toujours la dernière version.
 function registerServiceWorker() {
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('sw.js')
-            .then(reg => console.log('Service Worker registered'))
-            .catch(err => console.log('Service Worker registration failed:', err));
+        navigator.serviceWorker.getRegistrations().then(regs =>
+            regs.forEach(r => r.unregister())
+        );
+    }
+    if ('caches' in window) {
+        caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
     }
 }
