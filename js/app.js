@@ -49,7 +49,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.22';
+const APP_VERSION = '1.23';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -145,7 +145,6 @@ function setupEventListeners() {
         const v = vehicles.find(x => x.id === parseInt(document.getElementById('fillup-vehicle').value));
         if (v) document.getElementById('fillup-km').value = v.mileage;
     });
-    document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
     // Dropdowns personnalisés marque/modèle (HTML/JS, fonctionnels sur tout navigateur)
     setupDropdown('vehicle-brand-toggle', 'vehicle-brand-menu', (value, label) => {
         document.getElementById('vehicle-brand').value = value;
@@ -454,7 +453,6 @@ function openFactureModal(factureId = null, preselectedVehicleId = null) {
 
     populateVehicleSelect('facture-vehicle', preselectedVehicleId);
     populateFactureTypeCheckboxes();
-    updateFactureEntretiensInfo();
 
     if (factureId) {
         const facture = factures.find(f => f.id === factureId);
@@ -500,25 +498,6 @@ function populateFactureTypeCheckboxes() {
         label.appendChild(document.createTextNode(type.label));
         container.appendChild(label);
     });
-}
-
-function updateFactureEntretiensInfo() {
-    const vehicleId = parseInt(document.getElementById('facture-vehicle').value);
-    const container = document.getElementById('facture-entretiens-info');
-    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId);
-    if (!vehicleId || !vehicleEntretiens.length) {
-        container.style.display = 'none';
-        return;
-    }
-    container.style.display = 'block';
-    container.innerHTML =
-        '<strong>Entretiens planifiés pour ce véhicule :</strong><br>' +
-        vehicleEntretiens.map(e => {
-            const t = ENTRETIEN_TYPES[e.type] || { label: e.type };
-            const last = e.lastDate ? `dernier le ${formatDate(e.lastDate)}` : 'jamais réalisé';
-            return `${t.label} — ${last}`;
-        }).join('<br>') +
-        '<br><span class="text-muted">En enregistrant la facture, les types d\'entretien cochés mettront à jour la date et le kilométrage de ces entretiens.</span>';
 }
 
 function toggleEntretienFields() {

@@ -669,17 +669,6 @@ body {
     }
 }
 
-/* ===== Facture : entretiens liés ===== */
-.facture-entretiens-info {
-    margin-top: 1rem;
-    padding: 0.75rem 1rem;
-    background: var(--gray-50);
-    border: 1px solid var(--gray-200);
-    border-radius: var(--radius-sm);
-    font-size: 0.85rem;
-    line-height: 1.6;
-}
-
 .vehicle-quick-actions {
     display: flex;
     flex-direction: column;
