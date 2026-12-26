@@ -26,7 +26,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.42';
+const APP_VERSION = '1.43';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -442,6 +442,7 @@ function openVehicleModal(vehicleId = null) {
             document.getElementById('vehicle-serial').value = vehicle.serial || '';
             document.getElementById('vehicle-first-registration').value = vehicle.firstRegistration || '';
             document.getElementById('vehicle-engine').value = vehicle.engine || '';
+            document.getElementById('vehicle-tires').value = vehicle.tires || '';
             document.getElementById('vehicle-gearbox').value = vehicle.gearbox || 'manuelle';
             document.getElementById('vehicle-timing').value = vehicle.timing || 'courroie';
             document.getElementById('vehicle-fuel').value = vehicle.fuel || 'essence';
@@ -581,6 +582,7 @@ async function handleVehicleSubmit(e) {
         serial: document.getElementById('vehicle-serial').value,
         firstRegistration: document.getElementById('vehicle-first-registration').value,
         engine: getVehicleEngineValue(),
+        tires: document.getElementById('vehicle-tires').value,
         gearbox: document.getElementById('vehicle-gearbox').value,
         timing: document.getElementById('vehicle-timing').value,
         fuel: document.getElementById('vehicle-fuel').value,
@@ -1218,6 +1220,7 @@ function showVehicleDetail(vehicleId) {
             ${vehicle.serial ? detailRow('N° de série', vehicle.serial) : ''}
             ${vehicle.firstRegistration ? detailRow('Mise en circulation', formatDate(vehicle.firstRegistration)) : ''}
             ${vehicle.engine ? detailRow('Motorisation', vehicle.engine) : ''}
+            ${vehicle.tires ? detailRow('Pneus', vehicle.tires) : ''}
             ${detailRow('Boîte de vitesse', vehicle.gearbox === 'automatique' ? 'Automatique' : 'Manuel')}
             ${vehicle.timing ? detailRow('Distribution', vehicle.timing === 'courroie' ? 'Courroie' : 'Chaîne') : ''}
             ${vehicle.fuel ? detailRow('Énergie', fuelLabel(vehicle.fuel)) : ''}

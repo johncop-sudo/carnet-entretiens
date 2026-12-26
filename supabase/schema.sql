@@ -14,6 +14,7 @@ create table if not exists public.vehicles (
     serial text,
     first_registration date,
     engine text,
+    tires text,
     gearbox text,
     timing text,
     fuel text,
@@ -44,6 +45,9 @@ alter table public.entretiens add column if not exists next_km integer;
 
 -- Type de boîte de vitesses du véhicule (manuelle / automatique)
 alter table public.vehicles add column if not exists gearbox text;
+
+-- Dimension/type de pneus du véhicule (ex. 215/55 R17)
+alter table public.vehicles add column if not exists tires text;
 
 -- Table des factures
 create table if not exists public.factures (
