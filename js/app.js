@@ -25,7 +25,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.39';
+const APP_VERSION = '1.40';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -1279,8 +1279,11 @@ function fuelLabel(fuel) {
 // ===== Alerts Computation =====
 // Calcule la prochaine échéance (date et/km) d'un entretien à partir de ses
 // intervalles (intervalMonths/intervalKm) et des informations du véhicule :
-// - si une facture de référence existe (lastDate/lastKm), on part de cette réalisation
-// - sinon on part de la mise en circulation (date) et du kilométrage actuel (km)
+// - AVEC facture de référence (lastDate/lastKm) : échéance = réalisation + intervalle
+// - SANS facture : échéance = premier multiple de référence, soit l'intervalle
+//   lui-même pour le km (ex. 80 000 km) et la mise en circulation + intervalle
+//   pour la date. Le kilométrage actuel sert ensuite à déterminer le statut
+//   (en retard si le compteur a dépassé cette limite).
 function computeNextFromInterval(entretien, vehicle) {
     let nextDate = '';
     let nextKm = '';
@@ -1294,7 +1297,6 @@ function computeNextFromInterval(entretien, vehicle) {
     }
     if (entretien.intervalKm) {
         if (entretien.lastKm) nextKm = Number(entretien.lastKm) + Number(entretien.intervalKm);
-        else if (vehicle.mileage) nextKm = Number(vehicle.mileage) + Number(entretien.intervalKm);
         else nextKm = Number(entretien.intervalKm);
     }
     return { nextDate, nextKm };
