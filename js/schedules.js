@@ -97,11 +97,15 @@ function getMotorizationsForModel(model) {
     return RENAULT_MODELS[normalizeText(model)] || [];
 }
 
-// Retrouve une motorisation par son identifiant ou son libellé.
+// Retrouve une motorisation par son identifiant, son libellé exact,
+// ou une saisie partielle (ex. "1.5 dCi 90" sans "ch").
 function findMotorization(model, engine) {
     const list = getMotorizationsForModel(model);
     const e = normalizeText(engine);
-    return list.find(m => m.id === engine || normalizeText(m.label) === e) || null;
+    if (!e) return null;
+    const exact = list.find(m => m.id === engine || normalizeText(m.label) === e);
+    if (exact) return exact;
+    return list.find(m => normalizeText(m.label).includes(e)) || null;
 }
 
 // Barème d'entretien d'une motorisation (ou null si inconnue).

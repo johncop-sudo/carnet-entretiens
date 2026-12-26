@@ -22,7 +22,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.24';
+const APP_VERSION = '1.26';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -129,11 +129,11 @@ function setupEventListeners() {
         }
         toggleOtherFields();
         populateModelDropdown();
+        setVehicleEngineValue('');
         maybeRefreshLimits();
     });
     setupDropdown('vehicle-engine-toggle', 'vehicle-engine-menu', (value, label) => {
-        document.getElementById('vehicle-engine').value = value;
-        document.getElementById('vehicle-engine-toggle').textContent = label;
+        document.getElementById('vehicle-engine').value = label;
         const motorization = getMotorizationsForModel(getVehicleModelValue()).find(m => m.id === value);
         if (motorization) {
             document.getElementById('vehicle-fuel').value = motorization.fuel;
@@ -258,29 +258,15 @@ function populateEngineDropdown(selected) {
     const motorizations = getMotorizationsForModel(model);
     fillDropdownMenu('vehicle-engine-menu',
         motorizations.map(m => ({ value: m.id, label: m.label })));
-    setVehicleEngineValue(selected || '');
+    if (selected !== undefined) setVehicleEngineValue(selected);
 }
 
 function setVehicleEngineValue(value) {
-    const hidden = document.getElementById('vehicle-engine');
-    const toggle = document.getElementById('vehicle-engine-toggle');
-    const model = getVehicleModelValue();
-    const motorization = findMotorization(model, value);
-    if (motorization) {
-        hidden.value = motorization.id;
-        toggle.textContent = motorization.label;
-    } else {
-        hidden.value = value || '';
-        toggle.textContent = value || 'Sélectionner la motorisation...';
-    }
+    document.getElementById('vehicle-engine').value = value || '';
 }
 
 function getVehicleEngineValue() {
-    const hidden = document.getElementById('vehicle-engine');
-    const model = getVehicleModelValue();
-    const motorization = findMotorization(model, hidden.value);
-    if (motorization) return motorization.label;
-    return hidden.value;
+    return document.getElementById('vehicle-engine').value;
 }
 
 function setVehicleModelValue(value) {
