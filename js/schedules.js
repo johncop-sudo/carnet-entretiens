@@ -6,9 +6,15 @@
 //   atmosphérique, bougies 60 000 km, courroie 120 000 km), auto-doc.fr
 //   (courroie ~120 000 km essence, ~160 000 km diesels 1.5 dCi)
 // - Liquide de frein : tous les 2 ans (Feu Vert)
-// Les amortisseurs et l'embrayage n'ont pas d'intervalle constructeur fixe :
-// ils ne sont pas pré-remplis. Les motorisations à chaîne de distribution
-// (Kadjar TCe) n'ont pas d'échéance de courroie.
+// - Amortisseurs : ~80 000 km (ad.fr, auto-doc.fr, vroomly.com ; odopass.fr
+//   indique remplacement à 100 000 km, contrôle tous les 20 000 km)
+// - Embrayage : 120 000 à 200 000 km selon usage, retenu 150 000 km
+//   (auto-doc.fr, iracing.fr, mycar83.fr, turbo-tendances.fr)
+// - Vidange huile de boîte : 60 000 km recommandé par les spécialistes,
+//   surtout boîte EDC (Renault indique « à vie » pour la manuelle)
+//   (auto-doc.fr, garage-best-auto.fr, piecesetpneus.com, autocopilot.fr)
+// Les motorisations à chaîne de distribution (Kadjar TCe) n'ont pas
+// d'échéance de courroie.
 // Valeurs indicatives : le carnet constructeur prime. À revérifier annuellement.
 
 // ===== Groupes de limites par type de motorisation =====
@@ -22,7 +28,12 @@ const RENAULT_INTERVAL_GROUPS = {
         distribution: { km: 120000, months: 60 },
         liquide_frein: { months: 24 },
         liquide_refroidissement: { km: 100000, months: 60 },
-        bougies: { km: 60000, months: 48 }
+        bougies: { km: 60000, months: 48 },
+        // Sources : ad.fr, auto-doc.fr, vroomly.com -> amortisseurs ~80 000 km
+        amortisseurs: { km: 80000 },
+        // Sources : auto-doc.fr, iracing.fr, mycar83.fr -> embrayage 120 000 à 200 000 km
+        // Vidange huile de boîte recommandée tous les 60 000 km (surtout boîte EDC)
+        embrayage: { km: 150000 }
     },
     // Clio III diesel 1.2 dCi / 1.5 dCi (courroie)
     clio3_diesel: {
@@ -32,7 +43,9 @@ const RENAULT_INTERVAL_GROUPS = {
         filtre_carburant: { km: 60000, months: 24 },
         distribution: { km: 160000, months: 60 },
         liquide_frein: { months: 24 },
-        liquide_refroidissement: { km: 100000, months: 60 }
+        liquide_refroidissement: { km: 100000, months: 60 },
+        amortisseurs: { km: 80000 },
+        embrayage: { km: 150000 }
     },
     // Kadjar essence TCe (chaîne de distribution : pas d'échéance courroie)
     kadjar_essence: {
@@ -42,7 +55,9 @@ const RENAULT_INTERVAL_GROUPS = {
         filtre_carburant: { km: 60000, months: 24 },
         liquide_frein: { months: 24 },
         liquide_refroidissement: { km: 100000, months: 60 },
-        bougies: { km: 60000, months: 48 }
+        bougies: { km: 60000, months: 48 },
+        amortisseurs: { km: 80000 },
+        embrayage: { km: 150000 }
     },
     // Kadjar diesel 1.5 dCi / 1.6 dCi / 1.7 Blue dCi (courroie)
     kadjar_diesel: {
@@ -52,7 +67,9 @@ const RENAULT_INTERVAL_GROUPS = {
         filtre_carburant: { km: 60000, months: 24 },
         distribution: { km: 160000, months: 60 },
         liquide_frein: { months: 24 },
-        liquide_refroidissement: { km: 100000, months: 60 }
+        liquide_refroidissement: { km: 100000, months: 60 },
+        amortisseurs: { km: 80000 },
+        embrayage: { km: 150000 }
     }
 };
 
