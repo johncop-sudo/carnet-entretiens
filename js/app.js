@@ -49,7 +49,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.18';
+const APP_VERSION = '1.19';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -1380,9 +1380,9 @@ function showVehicleDetail(vehicleId) {
         </div>
 
         <div class="form-actions">
-            <button class="btn btn-danger" onclick="deleteVehicle(${vehicle.id})" style="margin-right:auto;">Supprimer le véhicule</button>
-            <button class="btn btn-secondary" onclick="closeAllModals()">Fermer</button>
-            <button class="btn btn-primary" onclick="detailOpenVehicle(${vehicle.id})">Modifier le véhicule</button>
+            <button class="btn btn-danger btn-xs" onclick="deleteVehicle(${vehicle.id})" style="margin-right:auto;">Supprimer le véhicule</button>
+            <button class="btn btn-secondary btn-xs" onclick="closeAllModals()">Fermer</button>
+            <button class="btn btn-primary btn-xs" onclick="detailOpenVehicle(${vehicle.id})">Modifier le véhicule</button>
         </div>
     `;
 
