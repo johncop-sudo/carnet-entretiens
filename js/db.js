@@ -33,6 +33,7 @@ function clearSupabaseConfig() {
     localStorage.removeItem('supabase_url');
     localStorage.removeItem('supabase_anon_key');
     localStorage.removeItem('supabase_token');
+    localStorage.removeItem('supabase_refresh_token');
     localStorage.removeItem('supabase_user');
     dataMode = 'local';
 }
@@ -46,9 +47,14 @@ function getSupabaseSession() {
     return { ...cfg, token, user };
 }
 
-function saveSupabaseSession(token, user) {
+function getSupabaseRefreshToken() {
+    return localStorage.getItem('supabase_refresh_token');
+}
+
+function saveSupabaseSession(token, user, refreshToken) {
     localStorage.setItem('supabase_token', token);
     localStorage.setItem('supabase_user', JSON.stringify(user || {}));
+    if (refreshToken) localStorage.setItem('supabase_refresh_token', refreshToken);
 }
 
 function isSupabaseTokenValid() {
@@ -67,7 +73,11 @@ function isCloudConfigured() {
 }
 
 function isCloudConnected() {
-    return isCloudConfigured() && isSupabaseTokenValid();
+    if (!isCloudConfigured()) return false;
+    if (isSupabaseTokenValid()) return true;
+    // Token expiré mais refresh token présent : la session sera rafraîchie
+    // automatiquement à la première requête, sans redemander le mot de passe.
+    return !!getSupabaseRefreshToken();
 }
 
 // ============================================================
@@ -87,7 +97,7 @@ async function sbSignUp(email, password) {
         throw new Error(data.msg || data.message || data.error_description || `Erreur ${res.status}`);
     }
     if (data.access_token) {
-        saveSupabaseSession(data.access_token, data.user);
+        saveSupabaseSession(data.access_token, data.user, data.refresh_token);
         dataMode = 'supabase';
         return { confirmed: true };
     }
@@ -106,12 +116,33 @@ async function sbSignIn(email, password) {
     if (!res.ok) {
         throw new Error(data.error_description || data.msg || 'Email ou mot de passe incorrect.');
     }
-    saveSupabaseSession(data.access_token, data.user);
+    saveSupabaseSession(data.access_token, data.user, data.refresh_token);
     dataMode = 'supabase';
+}
+
+// Rafraîchit la session via le refresh token, sans redemander le mot de passe.
+async function sbRefreshToken() {
+    const cfg = getSupabaseConfig();
+    const refreshToken = getSupabaseRefreshToken();
+    if (!cfg || !refreshToken) throw new Error('Session expirée, reconnectez-vous.');
+    const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: { 'apikey': cfg.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) {
+        await sbSignOut();
+        throw new Error('Session expirée, reconnectez-vous.');
+    }
+    saveSupabaseSession(data.access_token, data.user, data.refresh_token);
+    dataMode = 'supabase';
+    return data.access_token;
 }
 
 async function sbSignOut() {
     localStorage.removeItem('supabase_token');
+    localStorage.removeItem('supabase_refresh_token');
     localStorage.removeItem('supabase_user');
     dataMode = 'local';
     await openDB();
@@ -121,7 +152,7 @@ async function sbSignOut() {
 // Requêtes REST Supabase (PostgREST)
 // ============================================================
 
-async function sbRequest(table, { method = 'GET', query = '', body = null, prefer = null } = {}) {
+async function sbRequest(table, { method = 'GET', query = '', body = null, prefer = null, _retried = false } = {}) {
     const session = getSupabaseSession();
     if (!session) throw new Error('Non connecté au cloud.');
     const headers = {
@@ -136,6 +167,15 @@ async function sbRequest(table, { method = 'GET', query = '', body = null, prefe
         headers,
         body: body !== null ? JSON.stringify(body) : null
     });
+    // Token expiré (401) : rafraîchir la session puis réessayer une fois
+    if (res.status === 401 && !_retried && getSupabaseRefreshToken()) {
+        try {
+            await sbRefreshToken();
+            return sbRequest(table, { method, query, body, prefer, _retried: true });
+        } catch (e) {
+            throw e;
+        }
+    }
     if (!res.ok) {
         const text = await res.text();
         throw new Error(`Supabase ${res.status}: ${text}`);
