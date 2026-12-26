@@ -111,6 +111,9 @@ function setupEventListeners() {
     // Settings gear
     document.getElementById('btn-settings').addEventListener('click', () => switchTab('reglages'));
 
+    // Forced reload: clear caches and service workers to get latest version
+    document.getElementById('btn-hard-reload').addEventListener('click', hardReload);
+
     // Add buttons
     document.getElementById('btn-add-vehicle').addEventListener('click', () => openVehicleModal());
 
@@ -185,6 +188,20 @@ function setupEventListeners() {
         limitsUserEdited = true;
     });
     document.getElementById('btn-recalc-limits').addEventListener('click', recalcLimitsFormInputs);
+}
+
+async function hardReload() {
+    const btn = document.getElementById('btn-hard-reload');
+    btn.disabled = true;
+    try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+        if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+        }
+    } catch (e) { /* continuer malgré tout */ }
+    window.location.reload();
 }
 
 function maybeRefreshLimits() {

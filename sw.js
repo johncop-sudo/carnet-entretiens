@@ -1,4 +1,4 @@
-const CACHE_NAME = 'carnet-entretiens-v17';
+const CACHE_NAME = 'carnet-entretiens-v18';
 const ASSETS = [
     './',
     './index.html',
