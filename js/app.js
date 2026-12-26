@@ -24,7 +24,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.34';
+const APP_VERSION = '1.35';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -37,12 +37,56 @@ let limitsUserEdited = false;
 document.addEventListener('DOMContentLoaded', async () => {
     await initDB();
     await loadData();
+    await migrateEntretienTypes();
     setupEventListeners();
     renderAll();
     renderSettings();
     registerServiceWorker();
     startAutoRefresh();
 });
+
+// Migration one-shot (par mode de données) : supprime les entretiens
+// 'liquide_frein' des fiches existantes et crée 'disques_frein' et
+// 'plaquettes_frein' pour les véhicules qui ne les ont pas encore.
+async function migrateEntretienTypes() {
+    const MIGRATION_KEY = `entretien_types_migration_v1_${getDataMode()}`;
+    if (localStorage.getItem(MIGRATION_KEY)) return;
+    let removed = 0;
+    let added = 0;
+    for (const e of [...entretiens]) {
+        if (e.type === 'liquide_frein') {
+            await dbRemove(DB_STORES.ENTRETIENS, e.id);
+            removed++;
+        }
+    }
+    for (const v of vehicles) {
+        const existingTypes = entretiens
+            .filter(e => e.vehicleId === v.id && e.type !== 'liquide_frein')
+            .map(e => e.type);
+        for (const type of ['disques_frein', 'plaquettes_frein']) {
+            if (!existingTypes.includes(type)) {
+                await dbAdd(DB_STORES.ENTRETIENS, {
+                    vehicleId: v.id,
+                    type,
+                    frequencyType: 'na',
+                    intervalKm: null,
+                    intervalMonths: null,
+                    nextDate: null,
+                    nextKm: null,
+                    lastDate: null,
+                    lastKm: null,
+                    notes: ''
+                });
+                added++;
+            }
+        }
+    }
+    if (removed || added) await loadData();
+    localStorage.setItem(MIGRATION_KEY, 'done');
+    if (removed || added) {
+        console.log(`Migration entretiens: ${removed} liquide_frein supprimé(s), ${added} entretien(s) créé(s).`);
+    }
+}
 
 async function loadData() {
     vehicles = await dbGetAll(DB_STORES.VEHICLES);
