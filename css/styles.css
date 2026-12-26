@@ -690,11 +690,12 @@ body {
 
 .vehicle-quick-actions .btn {
     white-space: nowrap;
-    padding: 0.75rem 1rem;
-    font-size: 1.5rem;
+    padding: 0.5rem;
+    font-size: 2rem;
     min-width: 56px;
     min-height: 56px;
     justify-content: center;
+    align-items: center;
     line-height: 1;
 }
 
