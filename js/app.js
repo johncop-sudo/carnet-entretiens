@@ -18,6 +18,7 @@ const ENTRETIEN_TYPES = {
     amortisseurs: { label: 'Amortisseurs', category: 'wear', generic: true, energies: 'all' },
     embrayage: { label: 'Boîte et embrayage', category: 'wear', generic: true, energies: 'all' },
     pompe_eau: { label: 'Pompe à eau', category: 'periodic', generic: true, energies: 'thermal' },
+    pneus: { label: 'Pneus', category: 'wear', generic: true, energies: 'all' },
     disques_frein: { label: 'Disques de frein', category: 'wear', generic: true, energies: 'all' },
     plaquettes_frein: { label: 'Plaquettes de frein', category: 'wear', generic: true, energies: 'all' },
     vidange_boite: { label: 'Vidange boîte de vitesses', category: 'periodic', generic: false, energies: 'thermal' },
@@ -25,7 +26,7 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.41';
+const APP_VERSION = '1.42';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -50,7 +51,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 // 'liquide_frein' des fiches existantes et crée 'disques_frein' et
 // 'plaquettes_frein' pour les véhicules qui ne les ont pas encore.
 async function migrateEntretienTypes() {
-    const MIGRATION_KEY = `entretien_types_migration_v2_${getDataMode()}`;
+    const MIGRATION_KEY = `entretien_types_migration_v3_${getDataMode()}`;
     if (localStorage.getItem(MIGRATION_KEY)) return;
     let removed = 0;
     let added = 0;
@@ -64,7 +65,7 @@ async function migrateEntretienTypes() {
         const existingTypes = entretiens
             .filter(e => e.vehicleId === v.id && e.type !== 'liquide_frein')
             .map(e => e.type);
-        for (const type of ['disques_frein', 'plaquettes_frein', 'pompe_eau']) {
+        for (const type of ['disques_frein', 'plaquettes_frein', 'pompe_eau', 'pneus']) {
             if (!existingTypes.includes(type)) {
                 await dbAdd(DB_STORES.ENTRETIENS, {
                     vehicleId: v.id,
