@@ -9,47 +9,20 @@ const ENTRETIEN_CATEGORIES = {
 };
 
 const ENTRETIEN_TYPES = {
-    // Contrôles réguliers (toutes énergies)
-    pneus_pression: { label: 'Pression et état des pneus', category: 'controls', energies: 'all', generic: true },
-    niveaux_liquides: { label: 'Niveaux de liquides (lave-glace, refroidissement, frein)', category: 'controls', energies: 'all', generic: true },
-    eclairage: { label: 'Éclairage et signalisation', category: 'controls', energies: 'all', generic: true },
-    essuie_glaces_controle: { label: 'Contrôle des essuie-glaces', category: 'controls', energies: 'all', generic: true },
-    // Entretien périodique (toutes énergies)
-    filtre_habitacle: { label: 'Filtre d\'habitacle', category: 'periodic', energies: 'all', generic: true },
-    climatisation: { label: 'Climatisation / pompe à chaleur', category: 'periodic', energies: 'all', generic: true },
-    liquide_frein: { label: 'Liquide de frein (purge et remplacement)', category: 'periodic', energies: 'all', generic: true },
-    liquide_refroidissement: { label: 'Liquide de refroidissement', category: 'periodic', energies: 'all', generic: true },
-    batterie_12v: { label: 'Batterie 12 V', category: 'periodic', energies: 'all', generic: true },
-    diagnostic_electronique: { label: 'Diagnostic électronique', category: 'periodic', energies: 'all', generic: true },
-    // Pièces d'usure et organes de sécurité (toutes énergies)
-    pneumatiques: { label: 'Pneumatiques (remplacement, géométrie)', category: 'wear', energies: 'all', generic: true },
-    freinage: { label: 'Freinage (plaquettes et disques)', category: 'wear', energies: 'all', generic: true },
-    suspensions: { label: 'Suspensions et direction', category: 'wear', energies: 'all', generic: true },
-    balais_essuie_glaces: { label: 'Balais d\'essuie-glaces', category: 'wear', energies: 'all', generic: true },
-    carrosserie: { label: 'Carrosserie, joints et châssis', category: 'wear', energies: 'all', generic: true },
-    // Spécificités thermiques et hybrides
-    vidange: { label: 'Vidange + filtre à huile', category: 'thermal', energies: 'thermal', generic: true },
-    filtre_air: { label: 'Filtre à air', category: 'thermal', energies: 'thermal', generic: true },
-    filtre_carburant: { label: 'Filtre carburant', category: 'thermal', energies: 'thermal', generic: true },
-    bougies: { label: 'Bougies / préchauffage', category: 'thermal', energies: 'thermal', generic: true },
-    distribution: { label: 'Distribution (courroie ou chaîne)', category: 'thermal', energies: 'thermal', generic: true },
-    echappement_fap: { label: 'Échappement, catalyseur, FAP et AdBlue', category: 'thermal', energies: 'thermal', generic: true },
-    boite_embrayage: { label: 'Boîte de vitesses / embrayage', category: 'thermal', energies: 'thermal', generic: true },
-    // Spécificités électriques et hybrides rechargeables
-    cables_recharge: { label: 'Câbles de recharge et prise', category: 'electric', energies: 'electric', generic: true },
-    soh_batterie: { label: 'SOH batterie haute tension et refroidissement', category: 'electric', energies: 'electric', generic: true },
-    reducteur: { label: 'Réducteur (vidange éventuelle)', category: 'electric', energies: 'electric', generic: true },
-    // Types supplémentaires (entretiens personnalisés, non créés automatiquement)
-    adblue: { label: 'AdBlue', category: 'thermal', energies: 'thermal' },
-    amortisseurs: { label: 'Amortisseurs', category: 'wear', energies: 'all' },
-    boite_auto: { label: 'Boîte automatique', category: 'thermal', energies: 'thermal' },
-    vanne_egr: { label: 'Vanne EGR', category: 'thermal', energies: 'thermal' },
-    courroie: { label: 'Courroie de distribution', category: 'thermal', energies: 'thermal' },
-    autre: { label: 'Autre', category: 'other', energies: 'all' }
+    vidange: { label: 'Vidange + filtre à huile', category: 'periodic', generic: true, energies: 'thermal' },
+    filtre_air: { label: 'Filtre à air', category: 'periodic', generic: true, energies: 'thermal' },
+    filtre_habitacle: { label: 'Filtre habitacle', category: 'periodic', generic: true, energies: 'all' },
+    filtre_carburant: { label: 'Filtre carburant', category: 'periodic', generic: true, energies: 'thermal' },
+    distribution: { label: 'Courroie', category: 'periodic', generic: true, energies: 'thermal' },
+    liquide_frein: { label: 'Liquide de frein', category: 'periodic', generic: true, energies: 'all' },
+    liquide_refroidissement: { label: 'Liquide de refroidissement', category: 'periodic', generic: true, energies: 'thermal' },
+    amortisseurs: { label: 'Amortisseurs', category: 'wear', generic: true, energies: 'all' },
+    embrayage: { label: 'Boîte et embrayage', category: 'wear', generic: true, energies: 'all' },
+    bougies: { label: 'Bougies', category: 'periodic', generic: true, energies: 'thermal' }
 };
 
 // ===== État global =====
-const APP_VERSION = '1.23';
+const APP_VERSION = '1.24';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -156,6 +129,18 @@ function setupEventListeners() {
         }
         toggleOtherFields();
         populateModelDropdown();
+        maybeRefreshLimits();
+    });
+    setupDropdown('vehicle-engine-toggle', 'vehicle-engine-menu', (value, label) => {
+        document.getElementById('vehicle-engine').value = value;
+        document.getElementById('vehicle-engine-toggle').textContent = label;
+        const motorization = getMotorizationsForModel(getVehicleModelValue()).find(m => m.id === value);
+        if (motorization) {
+            document.getElementById('vehicle-fuel').value = motorization.fuel;
+            document.getElementById('vehicle-timing').value = motorization.timing;
+            const powerMatch = label.match(/(\d+)\s*ch/);
+            if (powerMatch) document.getElementById('vehicle-power').value = powerMatch[1];
+        }
         maybeRefreshLimits();
     });
     setupDropdown('vehicle-model-toggle', 'vehicle-model-menu', (value, label) => {
@@ -265,6 +250,37 @@ function populateModelDropdown(selected) {
         models.map(m => ({ value: m, label: m }))
         .concat([{ value: OTHER_VALUE, label: 'Autre...' }]));
     setVehicleModelValue(selected || '');
+    populateEngineDropdown();
+}
+
+function populateEngineDropdown(selected) {
+    const model = getVehicleModelValue();
+    const motorizations = getMotorizationsForModel(model);
+    fillDropdownMenu('vehicle-engine-menu',
+        motorizations.map(m => ({ value: m.id, label: m.label })));
+    setVehicleEngineValue(selected || '');
+}
+
+function setVehicleEngineValue(value) {
+    const hidden = document.getElementById('vehicle-engine');
+    const toggle = document.getElementById('vehicle-engine-toggle');
+    const model = getVehicleModelValue();
+    const motorization = findMotorization(model, value);
+    if (motorization) {
+        hidden.value = motorization.id;
+        toggle.textContent = motorization.label;
+    } else {
+        hidden.value = value || '';
+        toggle.textContent = value || 'Sélectionner la motorisation...';
+    }
+}
+
+function getVehicleEngineValue() {
+    const hidden = document.getElementById('vehicle-engine');
+    const model = getVehicleModelValue();
+    const motorization = findMotorization(model, hidden.value);
+    if (motorization) return motorization.label;
+    return hidden.value;
 }
 
 function setVehicleModelValue(value) {
@@ -308,7 +324,7 @@ function applyScheduleToEmptyLimits() {
     const fuel = document.getElementById('vehicle-fuel').value;
     const mileage = parseInt(document.getElementById('vehicle-mileage').value);
     const firstRegistration = document.getElementById('vehicle-first-registration').value;
-    const schedule = findMaintenanceSchedule(brand, model, fuel);
+    const schedule = findMaintenanceSchedule(brand, model, getVehicleEngineValue());
     if (!schedule) return;
     genericTypesForFuel(fuel).forEach(type => {
         const limits = computeScheduleLimits(schedule, type, firstRegistration, mileage);
@@ -387,6 +403,7 @@ function openVehicleModal(vehicleId = null) {
 
     populateBrandDropdown();
     populateModelDropdown();
+    populateEngineDropdown();
 
     if (vehicleId) {
         const vehicle = vehicles.find(v => v.id === vehicleId);
@@ -406,6 +423,7 @@ function openVehicleModal(vehicleId = null) {
             setVehicleBrandValue(vehicle.brand || '');
             populateModelDropdown();
             setVehicleModelValue(vehicle.model || '');
+            setVehicleEngineValue(vehicle.engine || '');
         }
     }
     limitsUserEdited = false;
@@ -531,7 +549,7 @@ async function handleVehicleSubmit(e) {
         model: getVehicleModelValue(),
         serial: document.getElementById('vehicle-serial').value,
         firstRegistration: document.getElementById('vehicle-first-registration').value,
-        engine: document.getElementById('vehicle-engine').value,
+        engine: getVehicleEngineValue(),
         power: document.getElementById('vehicle-power').value ? parseInt(document.getElementById('vehicle-power').value) : null,
         timing: document.getElementById('vehicle-timing').value,
         fuel: document.getElementById('vehicle-fuel').value,
@@ -575,7 +593,7 @@ function genericTypesForFuel(fuel) {
 }
 
 async function createGenericEntretiens(vehicle) {
-    const existing = entretiens.filter(e => e.vehicleId === vehicle.id).map(e => e.type);
+    const existing = entretiens.filter(e => e.vehicleId === vehicle.id && ENTRETIEN_TYPES[e.type]).map(e => e.type);
     const typesToCreate = genericTypesForFuel(vehicle.fuel).filter(t => !existing.includes(t));
     for (const type of typesToCreate) {
         await dbAdd(DB_STORES.ENTRETIENS, {
@@ -609,7 +627,7 @@ function recalcLimitsFormInputs() {
     if (!vehicleId) return;
     const vehicle = vehicles.find(v => v.id === parseInt(vehicleId));
     if (!vehicle) return;
-    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.fuel);
+    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine);
     if (!schedule) {
         alert('Aucun barème constructeur disponible pour cette marque/modèle.');
         return;
@@ -626,13 +644,13 @@ function recalcLimitsFormInputs() {
 async function applyScheduleToVehicle(vehicleId) {
     const vehicle = vehicles.find(v => v.id === vehicleId);
     if (!vehicle) return;
-    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.fuel);
+    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine);
     if (!schedule) {
         alert('Aucun barème constructeur disponible pour cette marque/modèle. Vous pouvez renseigner les limites manuellement via « Modifier le véhicule ».');
         return;
     }
     if (!confirm('Recalculer les limites de tous les entretiens de ce véhicule selon le barème constructeur ?\n\nLes valeurs actuelles seront remplacées.')) return;
-    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId);
+    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId && ENTRETIEN_TYPES[e.type]);
     let updated = 0;
     for (const e of vehicleEntretiens) {
         const limits = computeScheduleLimits(schedule, e.type, vehicle.firstRegistration, vehicle.mileage);
@@ -732,7 +750,7 @@ function renderVehicleLimitsSection(vehicleId) {
         const model = getVehicleModelValue();
         const mileage = parseInt(document.getElementById('vehicle-mileage').value);
         const firstRegistration = document.getElementById('vehicle-first-registration').value;
-        const schedule = findMaintenanceSchedule(brand, model, fuel);
+        const schedule = findMaintenanceSchedule(brand, model, getVehicleEngineValue());
         items = genericTypesForFuel(fuel).map(type => {
             const limits = computeScheduleLimits(schedule, type, firstRegistration, mileage);
             return { type, label: ENTRETIEN_TYPES[type].label, nextDate: limits.nextDate, nextKm: limits.nextKm };
@@ -920,7 +938,7 @@ function vehicleCardHTML(vehicle) {
     const hasWarning = vehicleAlerts.some(a => a.level === 'warning');
 
     let cardClass = 'vehicle-card';
-    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicle.id);
+    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicle.id && ENTRETIEN_TYPES[e.type]);
     if (!vehicleEntretiens.length) cardClass += ' status-neutral';
     else if (hasDanger) cardClass += ' status-danger';
     else if (hasWarning) cardClass += ' status-warning';
@@ -1171,7 +1189,7 @@ function showVehicleDetail(vehicleId) {
     if (!vehicle) return;
 
     currentVehicleId = vehicleId;
-    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId);
+    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId && ENTRETIEN_TYPES[e.type]);
     const vehicleFactures = factures.filter(f => f.vehicleId === vehicleId).sort((a, b) => new Date(b.date) - new Date(a.date));
     const vehicleFillups = fillups.filter(f => f.vehicleId === vehicleId);
     const consumptionMap = computeConsumptionMap();
@@ -1242,7 +1260,7 @@ function showVehicleDetail(vehicleId) {
         </div>
 
         <div class="detail-section">
-            <h3>Entretiens planifiés</h3>
+            <h3>Entretiens</h3>
             ${entretiensHtml || '<p class="text-muted">Aucun entretien avec échéance définie.</p>'}
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                 <button class="btn btn-sm btn-secondary mt-1" onclick="applyScheduleToVehicle(${vehicle.id})">Recalculer les limites (barème)</button>
@@ -1391,7 +1409,7 @@ function computeVehicleAlerts(vehicleId) {
     const vehicle = vehicles.find(v => v.id === vehicleId);
     if (!vehicle) return [];
 
-    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId);
+    const vehicleEntretiens = entretiens.filter(e => e.vehicleId === vehicleId && ENTRETIEN_TYPES[e.type]);
     const alerts = [];
 
     vehicleEntretiens.forEach(e => {
