@@ -10,9 +10,12 @@
 //   indique remplacement à 100 000 km, contrôle tous les 20 000 km)
 // - Embrayage : 120 000 à 200 000 km selon usage, retenu 150 000 km
 //   (auto-doc.fr, iracing.fr, mycar83.fr, turbo-tendances.fr)
-// - Vidange huile de boîte : 60 000 km recommandé par les spécialistes,
-//   surtout boîte EDC (Renault indique « à vie » pour la manuelle)
-//   (auto-doc.fr, garage-best-auto.fr, piecesetpneus.com, autocopilot.fr)
+// - Vidange huile de boîte (poste "Vidange boîte de vitesses") :
+//   * Boîte AUTOMATIQUE (EDC) : 60 000 km (Getrag/Magna, specialists)
+//     (autocopilot.fr, piecesetpneus.com, shiftech.eu, garage-best-auto.fr)
+//   * Boîte MANUELLE : Renault indique "à vie", experts recommandent
+//     100 000 km ou 8 ans (60 000 km en usage intensif)
+//     (auto-doc.fr, piecesetpneus.com)
 // Les motorisations à chaîne de distribution (Kadjar TCe) n'ont pas
 // d'échéance de courroie.
 // Valeurs indicatives : le carnet constructeur prime. À revérifier annuellement.

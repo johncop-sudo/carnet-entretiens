@@ -14,7 +14,7 @@ create table if not exists public.vehicles (
     serial text,
     first_registration date,
     engine text,
-    power integer,
+    gearbox text,
     timing text,
     fuel text,
     oil text,
@@ -41,6 +41,9 @@ create table if not exists public.entretiens (
 -- Échéances directes paramétrables dans la fiche véhicule
 alter table public.entretiens add column if not exists next_date date;
 alter table public.entretiens add column if not exists next_km integer;
+
+-- Type de boîte de vitesses du véhicule (manuelle / automatique)
+alter table public.vehicles add column if not exists gearbox text;
 
 -- Table des factures
 create table if not exists public.factures (

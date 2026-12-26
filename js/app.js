@@ -18,11 +18,12 @@ const ENTRETIEN_TYPES = {
     liquide_refroidissement: { label: 'Liquide de refroidissement', category: 'periodic', generic: true, energies: 'thermal' },
     amortisseurs: { label: 'Amortisseurs', category: 'wear', generic: true, energies: 'all' },
     embrayage: { label: 'Boîte et embrayage', category: 'wear', generic: true, energies: 'all' },
+    vidange_boite: { label: 'Vidange boîte de vitesses', category: 'periodic', generic: false, energies: 'thermal' },
     bougies: { label: 'Bougies', category: 'periodic', generic: true, energies: 'thermal' }
 };
 
 // ===== État global =====
-const APP_VERSION = '1.31';
+const APP_VERSION = '1.32';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
@@ -139,8 +140,6 @@ function setupEventListeners() {
         if (motorization) {
             document.getElementById('vehicle-fuel').value = motorization.fuel;
             document.getElementById('vehicle-timing').value = motorization.timing;
-            const powerMatch = label.match(/(\d+)\s*ch/);
-            if (powerMatch) document.getElementById('vehicle-power').value = powerMatch[1];
         }
         maybeRefreshLimits();
     });
@@ -327,9 +326,10 @@ function applyScheduleToEmptyLimits() {
     const fuel = document.getElementById('vehicle-fuel').value;
     const mileage = parseInt(document.getElementById('vehicle-mileage').value);
     const firstRegistration = document.getElementById('vehicle-first-registration').value;
-    const schedule = findMaintenanceSchedule(brand, model, getVehicleEngineValue());
+    const gearbox = document.getElementById('vehicle-gearbox').value;
+    const schedule = getScheduleForVehicle(findMaintenanceSchedule(brand, model, getVehicleEngineValue()), gearbox);
     if (!schedule) return;
-    genericTypesForFuel(fuel).forEach(type => {
+    genericTypesForVehicle({ fuel, gearbox }).forEach(type => {
         const limits = computeScheduleLimits(schedule, type, firstRegistration, null, null, mileage);
         const dateInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextDate"]`);
         const kmInput = document.querySelector(`#vehicle-limits-list input[data-entretien-type="${type}"][data-limit="nextKm"]`);
@@ -416,7 +416,7 @@ function openVehicleModal(vehicleId = null) {
             document.getElementById('vehicle-serial').value = vehicle.serial || '';
             document.getElementById('vehicle-first-registration').value = vehicle.firstRegistration || '';
             document.getElementById('vehicle-engine').value = vehicle.engine || '';
-            document.getElementById('vehicle-power').value = vehicle.power || '';
+            document.getElementById('vehicle-gearbox').value = vehicle.gearbox || 'manuelle';
             document.getElementById('vehicle-timing').value = vehicle.timing || 'courroie';
             document.getElementById('vehicle-fuel').value = vehicle.fuel || 'essence';
             document.getElementById('vehicle-oil').value = vehicle.oil || '';
@@ -553,7 +553,7 @@ async function handleVehicleSubmit(e) {
         serial: document.getElementById('vehicle-serial').value,
         firstRegistration: document.getElementById('vehicle-first-registration').value,
         engine: getVehicleEngineValue(),
-        power: document.getElementById('vehicle-power').value ? parseInt(document.getElementById('vehicle-power').value) : null,
+        gearbox: document.getElementById('vehicle-gearbox').value,
         timing: document.getElementById('vehicle-timing').value,
         fuel: document.getElementById('vehicle-fuel').value,
         oil: document.getElementById('vehicle-oil').value,
@@ -595,9 +595,27 @@ function genericTypesForFuel(fuel) {
         .map(([key]) => key);
 }
 
+// Types d'entretiens génériques pour un véhicule, en tenant compte du type
+// de boîte de vitesses : la vidange de boîte s'applique aux deux types mais
+// avec des intervalles différents (automatique 60 000 km, manuelle 100 000 km/8 ans).
+function genericTypesForVehicle(vehicle) {
+    const types = genericTypesForFuel(vehicle.fuel);
+    if (vehicle.gearbox && !types.includes('vidange_boite')) types.push('vidange_boite');
+    return types;
+}
+
+// Adapte le barème au type de boîte de vitesses du véhicule.
+function getScheduleForVehicle(schedule, gearbox) {
+    if (!schedule) return null;
+    const s = { ...schedule };
+    if (gearbox === 'automatique') s.vidange_boite = { km: 60000 };
+    else if (gearbox === 'manuelle') s.vidange_boite = { km: 100000, months: 96 };
+    return s;
+}
+
 async function createGenericEntretiens(vehicle) {
     const existing = entretiens.filter(e => e.vehicleId === vehicle.id && ENTRETIEN_TYPES[e.type]).map(e => e.type);
-    const typesToCreate = genericTypesForFuel(vehicle.fuel).filter(t => !existing.includes(t));
+    const typesToCreate = genericTypesForVehicle(vehicle).filter(t => !existing.includes(t));
     for (const type of typesToCreate) {
         await dbAdd(DB_STORES.ENTRETIENS, {
             vehicleId: vehicle.id,
@@ -630,7 +648,7 @@ function recalcLimitsFormInputs() {
     if (!vehicleId) return;
     const vehicle = vehicles.find(v => v.id === parseInt(vehicleId));
     if (!vehicle) return;
-    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine);
+    const schedule = getScheduleForVehicle(findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine), vehicle.gearbox);
     if (!schedule) {
         alert('Aucun barème constructeur disponible pour cette marque/modèle.');
         return;
@@ -649,7 +667,7 @@ function recalcLimitsFormInputs() {
 async function applyScheduleToVehicle(vehicleId) {
     const vehicle = vehicles.find(v => v.id === vehicleId);
     if (!vehicle) return;
-    const schedule = findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine);
+    const schedule = getScheduleForVehicle(findMaintenanceSchedule(vehicle.brand, vehicle.model, vehicle.engine), vehicle.gearbox);
     if (!schedule) {
         alert('Aucun barème constructeur disponible pour cette marque/modèle. Vous pouvez renseigner les limites manuellement via « Modifier le véhicule ».');
         return;
@@ -741,8 +759,9 @@ function renderVehicleLimitsSection(vehicleId) {
         const model = getVehicleModelValue();
         const mileage = parseInt(document.getElementById('vehicle-mileage').value);
         const firstRegistration = document.getElementById('vehicle-first-registration').value;
-        const schedule = findMaintenanceSchedule(brand, model, getVehicleEngineValue());
-        items = genericTypesForFuel(fuel).map(type => {
+        const gearbox = document.getElementById('vehicle-gearbox').value;
+        const schedule = getScheduleForVehicle(findMaintenanceSchedule(brand, model, getVehicleEngineValue()), gearbox);
+        items = genericTypesForVehicle({ fuel, gearbox }).map(type => {
             const limits = computeScheduleLimits(schedule, type, firstRegistration, null, null, mileage);
             return { type, label: ENTRETIEN_TYPES[type].label, nextDate: limits.nextDate, nextKm: limits.nextKm };
         });
@@ -1241,7 +1260,7 @@ function showVehicleDetail(vehicleId) {
             ${vehicle.serial ? detailRow('N° de série', vehicle.serial) : ''}
             ${vehicle.firstRegistration ? detailRow('Mise en circulation', formatDate(vehicle.firstRegistration)) : ''}
             ${vehicle.engine ? detailRow('Motorisation', vehicle.engine) : ''}
-            ${vehicle.power ? detailRow('Puissance', `${vehicle.power} ch`) : ''}
+            ${detailRow('Boîte de vitesse', vehicle.gearbox === 'automatique' ? 'Automatique' : 'Manuel')}
             ${vehicle.timing ? detailRow('Distribution', vehicle.timing === 'courroie' ? 'Courroie' : 'Chaîne') : ''}
             ${vehicle.fuel ? detailRow('Énergie', fuelLabel(vehicle.fuel)) : ''}
             ${vehicle.oil ? detailRow('Huile préconisée', vehicle.oil) : ''}
