@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#2563eb">
     <meta name="description" content="Carnet d'entretien de vos véhicules">
     <title>Carnet d'Entretiens</title>
-    <link rel="manifest" href="manifest.json?v=1.21">
-    <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=1.21">
-    <link rel="apple-touch-icon" href="icons/icon-192.png?v=1.21">
-    <link rel="stylesheet" href="css/styles.css?v=1.21">
+    <link rel="manifest" href="manifest.json?v=1.22">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=1.22">
+    <link rel="apple-touch-icon" href="icons/icon-192.png?v=1.22">
+    <link rel="stylesheet" href="css/styles.css?v=1.22">
 </head>
 <body>
     <div id="app">
@@ -43,43 +43,7 @@
             <section id="tab-dashboard" class="tab-content active">
                 <div class="section-header">
                     <h2>Tableau de bord</h2>
-                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                        <button class="btn btn-secondary" id="btn-add-vehicle">+ Véhicule</button>
-                        <button class="btn btn-primary" id="btn-toggle-fillup">Station essence</button>
-                    </div>
-                </div>
-                <div class="card" id="quick-fillup-card" style="display:none">
-                    <div class="card-header">
-                        <div>
-                            <div class="card-title">Nouveau plein d'essence</div>
-                            <div class="card-subtitle">Enregistrez votre plein en quelques secondes</div>
-                        </div>
-                    </div>
-                    <form id="form-quick-fillup" class="quick-fillup-form">
-                        <div class="form-group">
-                            <label for="qf-vehicle">Véhicule *</label>
-                            <select id="qf-vehicle" required></select>
-                        </div>
-                        <div class="form-group">
-                            <label for="qf-date">Date *</label>
-                            <input type="date" id="qf-date" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="qf-km">Kilométrage *</label>
-                            <input type="number" id="qf-km" required placeholder="Ex: 45000">
-                        </div>
-                        <div class="form-group">
-                            <label for="qf-cost">Coût total (€) *</label>
-                            <input type="number" id="qf-cost" required step="0.01" placeholder="Ex: 85.50">
-                        </div>
-                        <div class="form-group">
-                            <label for="qf-price">Prix au litre (€)</label>
-                            <input type="number" id="qf-price" step="0.001" placeholder="Ex: 1.789">
-                        </div>
-                        <div class="form-group quick-fillup-submit">
-                            <button type="submit" class="btn btn-primary">Enregistrer le plein</button>
-                        </div>
-                    </form>
+                    <button class="btn btn-secondary" id="btn-add-vehicle">+ Véhicule</button>
                 </div>
                 <div id="vehicles-overview"></div>
             </section>
@@ -464,8 +428,8 @@
         </div>
     </div>
 
-    <script src="js/db.js?v=1.21"></script>
-    <script src="js/schedules.js?v=1.21"></script>
-    <script src="js/app.js?v=1.21"></script>
+    <script src="js/db.js?v=1.22"></script>
+    <script src="js/schedules.js?v=1.22"></script>
+    <script src="js/app.js?v=1.22"></script>
 </body>
 </html>

@@ -49,13 +49,12 @@ const ENTRETIEN_TYPES = {
 };
 
 // ===== État global =====
-const APP_VERSION = '1.21';
+const APP_VERSION = '1.22';
 let vehicles = [];
 let entretiens = [];
 let factures = [];
 let fillups = [];
 let currentVehicleId = null;
-let fillupFormVisible = false;
 let returnToDetail = false;
 let limitsUserEdited = false;
 
@@ -139,19 +138,13 @@ function setupEventListeners() {
     document.getElementById('btn-migrate').addEventListener('click', handleMigrate);
 
     // ===== Pleins d'essence =====
-    document.getElementById('form-quick-fillup').addEventListener('submit', handleQuickFillup);
     document.getElementById('form-fillup').addEventListener('submit', handleFillupSubmit);
     document.getElementById('btn-add-fillup').addEventListener('click', () => openFillupModal());
     document.getElementById('essence-vehicle-filter').addEventListener('change', renderFillups);
-    document.getElementById('qf-vehicle').addEventListener('change', () => {
-        const v = vehicles.find(x => x.id === parseInt(document.getElementById('qf-vehicle').value));
-        if (v) document.getElementById('qf-km').value = v.mileage;
-    });
     document.getElementById('fillup-vehicle').addEventListener('change', () => {
         const v = vehicles.find(x => x.id === parseInt(document.getElementById('fillup-vehicle').value));
         if (v) document.getElementById('fillup-km').value = v.mileage;
     });
-    document.getElementById('btn-toggle-fillup').addEventListener('click', toggleFillupForm);
     document.getElementById('facture-vehicle').addEventListener('change', updateFactureEntretiensInfo);
     // Dropdowns personnalisés marque/modèle (HTML/JS, fonctionnels sur tout navigateur)
     setupDropdown('vehicle-brand-toggle', 'vehicle-brand-menu', (value, label) => {
@@ -325,16 +318,6 @@ function applyScheduleToEmptyLimits() {
         if (dateInput && !dateInput.value && limits.nextDate) dateInput.value = limits.nextDate;
         if (kmInput && !kmInput.value && limits.nextKm) kmInput.value = limits.nextKm;
     });
-}
-
-function toggleFillupForm() {
-    if (!vehicles.length) {
-        alert('Ajoutez d\'abord un véhicule dans l\'onglet Véhicules.');
-        return;
-    }
-    fillupFormVisible = !fillupFormVisible;
-    document.getElementById('quick-fillup-card').style.display = fillupFormVisible ? 'block' : 'none';
-    document.getElementById('btn-toggle-fillup').textContent = fillupFormVisible ? 'Fermer' : 'Station essence';
 }
 
 // ===== Navigation =====
@@ -936,14 +919,10 @@ async function handleFactureSubmit(e) {
 function renderAll() {
     renderDashboard();
     renderFillups();
-    populateQuickFillupSelect();
 }
 
 function renderDashboard() {
     const overviewContainer = document.getElementById('vehicles-overview');
-    const quickCard = document.getElementById('quick-fillup-card');
-
-    quickCard.style.display = (vehicles.length && fillupFormVisible) ? 'block' : 'none';
 
     if (vehicles.length === 0) {
         overviewContainer.innerHTML = `
@@ -1001,62 +980,6 @@ function vehicleCardHTML(vehicle) {
 }
 
 // ===== Pleins d'essence =====
-
-function populateQuickFillupSelect() {
-    const select = document.getElementById('qf-vehicle');
-    const currentValue = select.value;
-    select.innerHTML = '<option value="">Véhicule...</option>';
-    vehicles.forEach(v => {
-        const option = document.createElement('option');
-        option.value = v.id;
-        option.textContent = v.name;
-        select.appendChild(option);
-    });
-    if (currentValue && vehicles.some(v => v.id === parseInt(currentValue))) {
-        select.value = currentValue;
-    } else if (vehicles.length === 1) {
-        select.value = vehicles[0].id;
-        select.dispatchEvent(new Event('change'));
-    }
-    const dateInput = document.getElementById('qf-date');
-    if (!dateInput.value) dateInput.value = new Date().toISOString().split('T')[0];
-}
-
-async function handleQuickFillup(e) {
-    e.preventDefault();
-    const vehicleId = parseInt(document.getElementById('qf-vehicle').value);
-    const vehicle = vehicles.find(v => v.id === vehicleId);
-    if (!vehicle) { alert('Sélectionnez un véhicule.'); return; }
-
-    const totalCost = parseFloat(document.getElementById('qf-cost').value);
-    const pricePerLiter = document.getElementById('qf-price').value ? parseFloat(document.getElementById('qf-price').value) : null;
-    const km = parseInt(document.getElementById('qf-km').value);
-
-    const fillup = {
-        vehicleId,
-        date: document.getElementById('qf-date').value,
-        km,
-        totalCost,
-        pricePerLiter,
-        liters: pricePerLiter ? Math.round((totalCost / pricePerLiter) * 100) / 100 : null,
-        notes: ''
-    };
-
-    try {
-        await dbAdd(DB_STORES.FILLUPS, fillup);
-        if (km > vehicle.mileage) {
-            vehicle.mileage = km;
-            await dbPut(DB_STORES.VEHICLES, vehicle);
-        }
-        await loadData();
-        renderAll();
-        document.getElementById('qf-km').value = '';
-        document.getElementById('qf-cost').value = '';
-        document.getElementById('qf-price').value = '';
-    } catch (err) {
-        alert('Erreur : ' + err.message);
-    }
-}
 
 function openFillupModal(preselectedVehicleId = null) {
     const form = document.getElementById('form-fillup');
@@ -1596,11 +1519,11 @@ function renderSettings() {
     if (connected) {
         banner.style.display = 'block';
         banner.className = 'sync-banner sync-ok';
-        banner.textContent = 'Synchronisation cloud active — les données sont partagées entre vos appareils';
+        banner.textContent = 'Synchronisation cloud active';
     } else if (configured) {
         banner.style.display = 'block';
         banner.className = 'sync-banner sync-warning';
-        banner.textContent = 'Backend configuré mais non connecté — rendez-vous dans Réglages';
+        banner.textContent = 'Backend non connecté — voir Réglages';
     } else {
         banner.style.display = 'none';
     }

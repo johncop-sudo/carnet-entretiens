@@ -852,20 +852,20 @@ body {
 
 /* ===== Sync Banner ===== */
 .sync-banner {
-    margin-top: 0.75rem;
-    padding: 0.5rem 0.75rem;
+    margin-top: 0.35rem;
+    padding: 0.15rem 0.5rem;
     border-radius: var(--radius-sm);
-    font-size: 0.8rem;
+    font-size: 0.7rem;
     text-align: center;
 }
 
 .sync-ok {
-    background: var(--success-light);
+    background: transparent;
     color: var(--success);
 }
 
 .sync-warning {
-    background: var(--warning-light);
+    background: transparent;
     color: var(--warning);
 }
 
